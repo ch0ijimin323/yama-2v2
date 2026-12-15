@@ -158,6 +158,51 @@ test('걷거나 달릴 때 벽 면에서 정확히 0.3블록 앞에 멈춘다', 
   }
 })
 
+test('벽에 달려 부딪히면 벽을 치워도 W를 뗄 때까지 달리기가 잠긴다', () => {
+  for (const [yaw, wall, axis] of [
+    [-Math.PI / 2, [5, 1, 4], 'x'],
+    [Math.PI, [4, 1, 5], 'z']
+  ]) {
+    const map = flatWorld(), p = { ...player(), yaw }
+    map[index(...wall)] = 6
+    const held = { w: true, sprint: true }
+    step(p, held, map)
+    assert.equal(p.sprint, true)
+    step(p, held, map)
+    close(p[axis], 4.7)
+    assert.equal(p.sprint, false)
+    assert.equal(p.sprintLock, true)
+
+    map[index(...wall)] = 0
+    for (let i = 0; i < 4; i++) {
+      step(p, held, map)
+      assert.equal(p.sprint, false)
+      assert.equal(p.sprintLock, true)
+    }
+    assert.ok(p[axis] > 4.7)
+    step(p, { sprint: true }, map)
+    assert.equal(p.sprintLock, false)
+    step(p, held, map)
+    assert.equal(p.sprint, true)
+  }
+})
+
+test('달리며 천장에 닿거나 착지해도 달리기가 잠기지 않는다', () => {
+  const map = flatWorld(), p = { ...player(), sprintLock: false }
+  for (let z = 0; z <= 4; z++) map[index(4, 3, z)] = 6
+  step(p, { w: true, sprint: true, jump: true }, map)
+  close(p.y, 1.2)
+  assert.equal(p.sprint, true)
+  assert.equal(p.sprintLock, false)
+  for (let i = 0; i < 2; i++) {
+    step(p, { w: true, sprint: true }, map)
+    assert.equal(p.sprint, true)
+    assert.equal(p.sprintLock, false)
+  }
+  close(p.y, 1)
+  assert.equal(p.ground, true)
+})
+
 test('한 틱에 벽을 가로지르는 이동도 접촉면에서 멈추고 옆으로 미끄러진다', () => {
   const map = flatWorld()
   for (let z = 0; z < SIZE; z++) map[index(1, 1, z)] = 6

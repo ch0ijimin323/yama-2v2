@@ -102,7 +102,8 @@ export function step(p,i,map) {
   p.vx??=0;p.vy??=0;p.vz??=0;p.fall??=0
   const sneak=!!i.crouch,slow=p.using?.2:1,was=!!p.ground
   const forward=(+!!i.w)-(+!!i.s),right=(+!!i.d)-(+!!i.a),s=Math.sin(p.yaw),c=Math.cos(p.yaw)
-  const sprint=!!i.sprint&&forward>0&&!sneak&&!p.using
+  if(!i.w)p.sprintLock=false
+  const sprint=!!i.sprint&&forward>0&&!sneak&&!p.using&&!p.sprintLock
   p.sprint=sprint
   p.jumpTicks=i.jump?Math.max(0,(p.jumpTicks??0)-1):0
   if(was&&i.jump&&p.jumpTicks===0){
@@ -118,8 +119,13 @@ export function step(p,i,map) {
   const [dx,dz]=sneak&&was?sneakMovement(p,map):[p.vx,p.vz]
   const dy=p.vy
   const movedY=sweepAxis(p,map,'y',dy)
+  const endX=p.x+dx,endZ=p.z+dz
   sweepAxis(p,map,'x',dx)
   sweepAxis(p,map,'z',dz)
+  if(sprint&&(p.x!==endX||p.z!==endZ)){
+    p.sprint=false
+    p.sprintLock=true
+  }
   p.ground=dy<0&&p.vy===0
   if(movedY<0)p.fall-=movedY
   let damage=0
