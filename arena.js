@@ -116,12 +116,12 @@ function findTarget(r,p){
 function melee(r,p,t,item,now){
   const crit=!p.ground&&p.vy<0&&p.fall>0
   const power=attackDamage(item)*(crit?1.5:1)
-  const push=p.sprint?.9:.4
   const dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz)||1
   if(damage(r,t,power,p,now,[dx/len,dz/len],crit)){
-    t.vx=t.vx/2-Math.sin(p.yaw)*push;t.vz=t.vz/2-Math.cos(p.yaw)*push
+    t.vx=t.vx/2+dx/len*.4;t.vz=t.vz/2+dz/len*.4
     if(t.ground)t.vy=Math.min(.4,t.vy/2+.4)
     if(p.sprint){
+      t.vx-=Math.sin(p.yaw)*.5;t.vz-=Math.cos(p.yaw)*.5
       t.vy+=.1
       p.vx*=.6;p.vz*=.6;p.sprint=false;p.sprintLock=true
     }

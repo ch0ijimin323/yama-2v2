@@ -222,6 +222,31 @@ test('clicks deal full damage after the 10 tick grace window and holding does no
   assert.equal(target.hp, 6, 'both successful clicks deal full damage')
 })
 
+for (const sprint of [false, true]) {
+  test(`an off-center ${sprint ? 'sprint' : 'standing'} hit applies ground knockback in the correct directions`, t => {
+    const { room, attacker, target, now } = match(t)
+    lineUp(attacker, target)
+    target.z += .2
+    target.shield = 0
+    const before = { ...target }
+    const yaw = -Math.PI / 2 + .1
+    const keys = sprint ? { w: true, sprint: true } : {}
+
+    run(room, now, 1, [[attacker, keys, { yaw, click: true }]])
+
+    assert.ok(target.hp < 20, 'the off-center ray must hit')
+    const dx = before.x - attacker.x
+    const dz = before.z - attacker.z
+    const distance = Math.hypot(dx, dz)
+    // The target starts at rest and moves by the applied impulse on its tick.
+    const expectedX = .4 * dx / distance - (sprint ? .5 * Math.sin(yaw) : 0)
+    const expectedZ = .4 * dz / distance - (sprint ? .5 * Math.cos(yaw) : 0)
+    assert.ok(Math.abs(target.x - before.x - expectedX) < 1e-9, 'X knockback')
+    assert.ok(Math.abs(target.z - before.z - expectedZ) < 1e-9, 'Z knockback')
+    assert.ok(Math.abs(target.y - before.y - (sprint ? .5 : .4)) < 1e-9, 'vertical knockback')
+  })
+}
+
 test('a falling sword hit can be critical while sprinting', t => {
   const { room, attacker, target, now } = match(t)
   lineUp(attacker, target)
