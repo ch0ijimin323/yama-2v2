@@ -2,6 +2,9 @@ import * as T from './three.module.js'
 import * as art from './art.js'
 import {SIZE,HEIGHT,BLOCK_REACH,terrain,at,trace,aim,eye,rng,tint} from './rules.js'
 
+const BASE_FOV=76,SPRINT_FOV_SCALE=1.14,FULL_DRAW_FOV_SCALE=.84
+const AVATAR_BODY_HEIGHT=1.8,AVATAR_MODEL_HEIGHT=22
+
 const palette=['','#76bf45','#925735','#888897','#814b2b','#409834','#b56d58','#484563','#ff8ead','#ffc679','#88b93d']
 function texture(){
   const canvas=document.createElement('canvas');canvas.width=176;canvas.height=16
@@ -155,7 +158,7 @@ function buildArrow(){
 export function makeScene(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.autoClear=false
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(76,1,.035,160)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(BASE_FOV,1,.035,160)
  const hands=new T.Scene(),nearCam=new T.PerspectiveCamera(62,1,.01,6)
  const equipped=new T.Group()
  hands.add(equipped,new T.HemisphereLight(0xffffff,0xffe1d5,2.25))
@@ -175,7 +178,7 @@ export function makeScene(canvas){
    cancelAnimationFrame(frame);clear(scene);clear(equipped)
    heroes.clear();drops.clear();arrows.clear();cracks.clear();rays.length=0
    state=null;self=null;itemKey='';dirty=false;lastEnd=null;hurtAnim=0
-   cam.fov=76;cam.updateProjectionMatrix()
+   cam.fov=BASE_FOV;cam.updateProjectionMatrix()
  }
  function begin(match,local){
    stop();id=local;resetCam=true;slot=0;resize()
@@ -212,7 +215,8 @@ export function makeScene(canvas){
      const {body:avatar,rightArm}=art.person(p.team)
      const g=new T.Group(),shield=new T.Mesh(new T.SphereGeometry(1.18,12,8),new T.MeshBasicMaterial({color:0xffea5a,transparent:true,opacity:.25}))
      const sword=art.blade('#ffffff')
-     avatar.scale.setScalar(.082);avatar.rotation.y=Math.PI;shield.position.y=1
+     avatar.scale.set(.082,AVATAR_BODY_HEIGHT/AVATAR_MODEL_HEIGHT,.082)
+     avatar.rotation.y=Math.PI;shield.position.y=1
      sword.scale.setScalar(.034/.082);sword.position.set(0,-7.65,2.5)
      rightArm.add(sword)
      g.add(avatar,nameplate(p),shield)
@@ -314,7 +318,9 @@ export function makeScene(canvas){
    const hurtRoll=Math.sin(hurtAnim*Math.PI)*.15*hurtDir
    cam.rotation.set(pitch,yaw,hurtRoll,'YXZ')
    const drawPct=self.draw||0,eatPct=self.eat||0
-   const targetFov=self.dead?76:76*(self.sprint?1.08:1)-drawPct*9
+   const sprintFovScale=self.sprint?SPRINT_FOV_SCALE:1
+   const drawFovScale=1-(1-FULL_DRAW_FOV_SCALE)*drawPct**2
+   const targetFov=self.dead?BASE_FOV:BASE_FOV*sprintFovScale*drawFovScale
    if(Math.abs(cam.fov-targetFov)>.05){
      cam.fov+=(targetFov-cam.fov)*(1-Math.exp(-dt*12))
      cam.updateProjectionMatrix()
@@ -336,7 +342,6 @@ export function makeScene(canvas){
      }else{
        g.position.set(p.x,p.y,p.z);g.rotation.y=p.yaw;avatar.position.y=0
      }
-     avatar.scale.y=p.crouch?.067:.082
      hero.swing=Math.max(0,hero.swing-dt*4.2)
      const hs=p.blocking?0:Math.sin(hero.swing*Math.PI)
      const held=currentItem(p,p.selected||0)
