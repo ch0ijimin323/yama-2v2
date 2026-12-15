@@ -162,7 +162,7 @@ function itemLabel(item){
   }
 }
 
-let lastHeartsKey='', lastHotbarKey='', lastChargeKey='', lastNameKey='', nameTimer=null
+let lastHeartsKey='', lastHotbarKey='', lastNameKey='', nameTimer=null
 let prevHp=null, prevSerial=null, regenUntil=0
 
 export function triggerRegen(ms=5000){
@@ -170,18 +170,17 @@ export function triggerRegen(ms=5000){
 }
 
 export function renderHud({me, state, slot, practice}={}){
-  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), chargeEl=$('charge'), nameEl=$('selectedName')
-  if(!bottom||!heartsEl||!hotbarEl||!chargeEl||!nameEl)return
+  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), nameEl=$('selectedName')
+  if(!bottom||!heartsEl||!hotbarEl||!nameEl)return
   bottom.dataset.v2='1'
 
   if(!me||me.dead){
     if(lastHeartsKey!=='dead'){
       heartsEl.innerHTML='';heartsEl.className=''
       hotbarEl.innerHTML=''
-      chargeEl.innerHTML=''
       nameEl.textContent='';nameEl.classList.remove('fade')
       clearTimeout(nameTimer);nameTimer=null
-      lastHeartsKey=lastHotbarKey=lastChargeKey=lastNameKey='dead'
+      lastHeartsKey=lastHotbarKey=lastNameKey='dead'
     }
     prevHp=null
     return
@@ -238,20 +237,7 @@ export function renderHud({me, state, slot, practice}={}){
     }).join('')
   }
 
-  // Item-use progress below the crosshair.
-  const draw=typeof me.draw==='number'?Math.max(0,Math.min(1,me.draw)):0
-  const eat=typeof me.eat==='number'?Math.max(0,Math.min(1,me.eat)):0
-  const drawPct=Math.round(draw*100), eatPct=Math.round(eat*100)
-  const chargeKey=(draw>0?drawPct:'')+'|'+(eat>0?eatPct:'')
-  if(lastChargeKey!==chargeKey){
-    lastChargeKey=chargeKey
-    let html=''
-    if(draw>0)html+='<div class="use-bar draw'+(draw>=0.98?' full':'')+'" aria-label="활 당김 '+drawPct+'%"><i style="width:'+drawPct+'%"></i></div>'
-    if(eat>0)html+='<div class="use-bar eat" aria-label="먹는 중 '+eatPct+'%"><i style="width:'+eatPct+'%"></i></div>'
-    chargeEl.innerHTML=html
-  }
-
-  // (d) Selected item name: white text centered above hearts, visible ~2s then fades out
+  // (c) Selected item name: white text centered above hearts, visible ~2s then fades out
   const selectedItem=slots[activeSlot]
   const nameKey=activeSlot+'|'+(me.serial??0)+'|'+(selectedItem?selectedItem.k+':'+(selectedItem.tier??selectedItem.m??''):'empty')
   if(lastNameKey!==nameKey){

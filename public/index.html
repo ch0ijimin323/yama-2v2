@@ -38,8 +38,21 @@
  <canvas id="view"></canvas><div id="damage"></div>
  <div id="score"></div><div id="killFeed"></div>
  <button id="pauseBtn" data-do="pause" aria-label="일시 정지 메뉴">Ⅱ</button>
- <div id="aim"></div><div id="charge"></div><div id="feedback"></div>
- <div id="bottom"><div id="protection"></div><div id="selectedName"></div><div id="hearts"></div><div id="hotbar"></div><div id="item"></div><div id="belt"></div><div class="hp"><span id="hpbar"></span><strong id="hp"></strong></div></div>
+ <div id="aim"></div><div id="feedback"></div>
+ <div id="bottom"><div id="protection"></div><div id="selectedName"></div><div id="vitals">
+   <div id="hearts"></div>
+   <svg id="hunger" viewBox="0 0 80 9" role="img" aria-label="허기 10칸 가득 참 · 전투용 기능이 없는 장식">
+    <defs><pattern id="hunger-pixel" width="8" height="9" patternUnits="userSpaceOnUse">
+     <path fill="#251e31" d="M2 1h4v1h1v5H6v1H2V7H1V2h1z"/>
+     <path fill="#ffae3c" d="M2 2h4v5H2z"/>
+     <path fill="#fff4d6" d="M2 2h2v2H2z"/>
+     <path fill="#ca6636" d="M5 4h1v3H3V6h2z"/>
+    </pattern></defs>
+    <rect width="80" height="9" fill="url(#hunger-pixel)"/>
+   </svg>
+  </div>
+  <div id="experience" role="img" aria-label="경험치 0 · 전투용 기능이 없는 장식"></div>
+  <div id="hotbar"></div><div id="item"></div><div id="belt"></div><div class="hp"><span id="hpbar"></span><strong id="hp"></strong></div></div>
  <div id="notice"></div><div id="death" hidden><h2>쓰러졌습니다!</h2><p id="deathTimer"></p></div><div id="board" hidden></div>
  <div id="touch"><div id="pad"><b></b></div><button data-touch="jump">점프</button><button data-touch="hit">사용</button><button data-touch="use">설치</button><button data-touch="take">줍기</button></div>
 </div>

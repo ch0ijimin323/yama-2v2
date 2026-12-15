@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import * as art from './art.js'
 import {SIZE,HEIGHT,BLOCK_REACH,terrain,at,trace,aim,eye,rng,tint} from './rules.js'
 
-const BASE_FOV=76,SPRINT_FOV_SCALE=1.14,FULL_DRAW_FOV_SCALE=.84
+const BASE_FOV=70,SPRINT_FOV_SCALE=1.14,FULL_DRAW_FOV_SCALE=.84
 const AVATAR_BODY_HEIGHT=1.8,AVATAR_MODEL_HEIGHT=22
 
 const palette=['','#76bf45','#925735','#888897','#814b2b','#409834','#b56d58','#484563','#ff8ead','#ffc679','#88b93d']
