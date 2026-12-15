@@ -259,6 +259,15 @@ test('a falling sword hit can be critical while sprinting', t => {
   assert.equal(attacker.sprintLock, true)
 })
 
+test('a falling target is knocked upward by a standing sword hit', t => {
+  const { room, attacker, target, now } = match(t)
+  lineUp(attacker, target)
+  Object.assign(target, { shield: 0, y: 4.5, ground: false, vy: -.2 })
+  run(room, now, 1, [[attacker, {}, { click: true }]])
+  assert.ok(target.hp < 20)
+  assert.ok(Math.abs(target.y - 4.8) < 1e-9)
+})
+
 test('a sprint hit slows the attacker and locks sprint until W is released', t => {
   const { room, attacker, target, now } = match(t)
   lineUp(attacker, target)
@@ -349,12 +358,12 @@ test('blocks near a spawn are refused with a notice, and placed elsewhere', t =>
 
 test('breaking a block takes time: quick with the pick, slow by hand, and progress is reported', t => {
   const { room, attacker, now } = match(t)
+  let time = now
   const dig = (block, slot, aimed) => {
     Object.assign(attacker, { x: 12.5, y: 4, z: 19.5, yaw: -Math.PI / 2, pitch: -0.9, selected: slot, hp: 20 })
     const res = [Math.floor(12.5 + 1.4), 3, 19]
     room.map[index(...res)] = block
-    send(attacker, {}, { slot }, now)
-    let time = now, ticks = 0
+    let ticks = 0
     for (; room.map[index(...res)] === block && ticks < 400; ticks++) {
       time = run(room, time, 1, [[attacker, { hold: true }, { slot, pitch: aimed }]])
     }
@@ -364,16 +373,24 @@ test('breaking a block takes time: quick with the pick, slow by hand, and progre
   assert.ok(withPick >= 6 && withPick <= 10, `stone with the pick took ${withPick} ticks`)
   assert.ok(attacker.messages.some(m => m.type === 'crack' && m.stage >= 0))
   assert.ok(attacker.messages.some(m => m.type === 'crack' && m.stage === -1))
+  // Aim at the next block immediately and keep holding through the break delay.
+  const next = index(13, 3, 19)
+  room.map[next] = 3
+  time = run(room, time, 5, [[attacker, { hold: true }, { slot: 0, pitch: -.9 }]])
+  assert.equal(attacker.mine, null)
+  time = run(room, time, 1, [[attacker, { hold: true }, { slot: 0, pitch: -.9 }]])
+  assert.equal(attacker.mine?.pos, next)
   const byHand = dig(3, 0, -0.9)
   assert.ok(byHand >= 140 && byHand <= 160, `stone by hand took ${byHand} ticks`)
   const dirt = dig(2, 0, -0.9)
-  assert.ok(dirt >= 12 && dirt <= 18, `dirt by hand took ${dirt} ticks`)
+  assert.ok(dirt >= 17 && dirt <= 23, `dirt by hand after the break delay took ${dirt} ticks`)
 })
 
 test('the bow charges for a second, arrows fly with gravity, and a full draw hits for 6–10', t => {
   const { room, attacker, target, now } = match(t)
   Object.assign(attacker, { x: 3.5, y: 4, z: 19.5, yaw: -Math.PI / 2, pitch: 0 })
   Object.assign(target, { x: 15.5, y: 4, z: 19.5, shield: 0, hurt: 0 })
+  room.rand = () => 0
   const bow = attacker.bag.slots[1], arrows = bow.arrows
   send(attacker, {}, { slot: 1 }, now)
   let time = run(room, now, 25, [[attacker, { use: true }, { slot: 1 }]])
@@ -383,6 +400,8 @@ test('the bow charges for a second, arrows fly with gravity, and a full draw hit
   assert.equal(room.arrows.length, 1)
   assert.ok(Math.abs(Math.hypot(room.arrows[0].vx, room.arrows[0].vy, room.arrows[0].vz) - 3) < 0.2)
   const arrow = { ...room.arrows[0] }
+  assert.ok(Math.abs(arrow.y - 5.52) < 1e-9)
+  assert.ok(Math.abs(arrow.z - 19.66) < 1e-9)
   for (const [random, damage] of [[0, 6], [.999, 10]]) {
     room.rand = () => random
     room.arrows = [{ ...arrow }]
@@ -391,6 +410,26 @@ test('the bow charges for a second, arrows fly with gravity, and a full draw hit
     assert.equal(target.hp, 20 - damage)
     assert.equal(room.arrows.length, 0)
   }
+})
+
+test('bow spread uses injected Gaussian draws and arrows reach the expanded body box', t => {
+  const { room, attacker, target, now } = match(t)
+  lineUp(attacker, target)
+  target.x = 15.5
+  const draws = [0, 0, 0, 0, 1 - Math.exp(-.5), 0]
+  room.rand = () => draws.shift()
+  let time = run(room, now, 20, [[attacker, { use: true }, { slot: 1 }]])
+  time = run(room, time, 1, [[attacker, {}, { slot: 1 }]])
+  const [arrow] = room.arrows
+  assert.equal(draws.length, 0)
+  assert.ok(Math.abs(arrow.vz / .99 - .0075 * 3) < 1e-9)
+
+  room.rand = () => 0
+  Object.assign(target, { shield: 0, x: 5, y: 4, vy: 0 })
+  Object.assign(arrow, { x: 4.5, y: 5.99, z: target.z + .5, vx: .6, vy: 0, vz: 0 })
+  run(room, time, 1)
+  assert.ok(target.hp < 20, 'the arrow grazes both the side and the top of the body')
+  assert.equal(room.arrows.length, 0)
 })
 
 test('eating a golden apple takes 32 ticks, then adds absorption and regeneration', t => {
@@ -423,6 +462,29 @@ test('absorption takes damage first', t => {
   assert.equal(target.hp, 18)
 })
 
+test('a stronger hit compares defended damage before absorption without renewing grace', t => {
+  const { room, attacker, target, now } = match(t)
+  let time = now
+  Object.assign(target, { shield: 0, absorb: 6, yaw: Math.PI / 2 })
+  const hit = (tier, blocking) => {
+    lineUp(attacker, target)
+    Object.assign(target, { vx: 0, vy: 0, vz: 0, ground: true })
+    attacker.bag.slots[0] = { k: 'sword', tier }
+    time = run(room, time, 1, [[attacker, {}, { click: true }], [target, { use: blocking }, {}]])
+  }
+  hit(2, true)
+  assert.deepEqual([target.hp, target.absorb, target.hurt], [20, 2, 9])
+  hit(4, true)
+  assert.deepEqual([target.hp, target.absorb, target.hurt], [20, 1, 8])
+  hit(3, false)
+  assert.deepEqual([target.hp, target.absorb, target.hurt], [18, 0, 7])
+  hit(4, true)
+  assert.deepEqual([target.hp, target.absorb, target.hurt], [18, 0, 6])
+  hit(4, false)
+  assert.deepEqual([target.hp, target.absorb, target.hurt], [17, 0, 5])
+  assert.deepEqual(attacker.messages.filter(m => m.type === 'hit').map(m => m.value), [4, 1, 3, 1])
+})
+
 test('every drop has its own id and a swapped-out legendary gets a fresh timer', t => {
   const { room, attacker, target, now } = match(t)
   const [a, b] = [room.players[2], room.players[3]]
@@ -448,14 +510,14 @@ test('every drop has its own id and a swapped-out legendary gets a fresh timer',
 test('players standing inside each other are pushed apart, but not when far apart or at different heights', t => {
   const { room, attacker, target, now } = match(t)
   Object.assign(attacker, { x: 20, y: 4, z: 19.5, vx: 0, vz: 0 })
-  Object.assign(target, { x: 20.2, y: 4, z: 19.5, vx: 0, vz: 0 })
+  Object.assign(target, { x: 20.75, y: 4, z: 19.5, vx: 0, vz: 0 })
   run(room, now, 1, [[attacker, {}, {}], [target, {}, {}]])
-  assert.ok(attacker.vx < 0 && target.vx > 0, 'overlapping players move apart')
+  assert.ok(attacker.vx < 0 && target.vx > 0, 'players within 0.8 blocks move apart')
   let time = now + 50
   time = run(room, time, 40, [[attacker, {}, {}], [target, {}, {}]])
   assert.ok(target.x - attacker.x > 0.55, `ended ${target.x - attacker.x} apart`)
   Object.assign(attacker, { x: 25, y: 4, z: 19.5, vx: 0, vz: 0 })
-  Object.assign(target, { x: 25.9, y: 4, z: 19.5, vx: 0, vz: 0 })
+  Object.assign(target, { x: 25.8125, y: 4, z: 19.5, vx: 0, vz: 0 })
   run(room, time, 1, [[attacker, {}, {}], [target, {}, {}]])
   assert.equal(attacker.vx, 0)
   Object.assign(target, { x: 25.1, y: 7, z: 19.5, vx: 0, vz: 0 })
