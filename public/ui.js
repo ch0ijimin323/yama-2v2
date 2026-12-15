@@ -42,7 +42,7 @@ function beep(freq=530,duration=.08,type='sine'){
 }
 let toastTimer
 function toast(text){
- $('toast').textContent=text;$('toast').hidden=false
+ $('toastText').textContent=text;$('toast').hidden=false
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3100)
 }
 function modal(html, cls=''){
@@ -135,8 +135,8 @@ function receive(m){
    div.innerHTML='<span class="'+vCls+'">'+escape(nameOf(m.to))+'</span> 님이 <span class="'+kCls+'">'+escape(nameOf(m.from))+'</span> 님에게 쓰러졌습니다'
    kf.append(div)
    while(kf.children.length>5)kf.firstChild.remove()
-   setTimeout(()=>div.classList.add('fade'),7200)
-   setTimeout(()=>div.remove(),8000)
+   setTimeout(()=>div.classList.add('fade'),9300)
+   setTimeout(()=>div.remove(),10000)
    break
  }
  case 'hurt':$('damage').style.opacity=.85;setTimeout(()=>$('damage').style.opacity=0,200);scene?.hurt?.(m.dir,m.value);beep(85,.19);break
@@ -163,8 +163,9 @@ function hitMark(crit=false){
  hitTimer=setTimeout(()=>a.classList.remove('hit','crit'),170)
 }
 function scores(){
- return '<h3>야마 2VS2 · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+current.players.map(p=>{
- const info=match.players.find(q=>q.id===p.id)
+ const players=current.players.map(p=>({p,info:match.players.find(q=>q.id===p.id)}))
+ players.sort((a,b)=>(a.info?.team??0)-(b.info?.team??0))
+ return '<h3>야마 2VS2 · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+players.map(({p,info})=>{
  const tCls=info?.team?'t-red':'t-blue'
  const hpText=p.dead?'<span class="tab-dead">사망</span>':'<span class="tab-hp">♥ '+p.hp+'/'+(p.maxHp||20)+'</span>'
  return '<div class="row"><span class="tab-name"><i class="tab-dot '+tCls+'"></i><span class="'+tCls+'">'+escape(info?.name||'?')+'</span></span><span class="tab-stat"><b>'+p.kills+' 처치 · '+p.deaths+' 사망</b>'+hpText+'</span></div>'
@@ -202,8 +203,8 @@ async function prepare(){
 function pause(){
  if(phase!=='match')return
  playing=false;resumeHint=false;lockReq++;clearInput();document.exitPointerLock?.()
- if(me&&current)hud()
  modal('<h2>게임 메뉴</h2><div class="mc-menu-btns"><button class="mc-btn" data-do="resume">게임으로 돌아가기</button><button class="mc-btn" data-do="help">플레이 방법</button><button class="mc-btn" data-do="sound">'+soundAction()+'</button><button class="mc-btn" data-do="leave">방 나가기</button></div>','mc-pause')
+ if(me&&current)hud()
 }
 function play(resuming=false){
  if(phase!=='match')return

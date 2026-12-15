@@ -162,7 +162,7 @@ function itemLabel(item){
   }
 }
 
-let lastHeartsKey='', lastHotbarKey='', lastNameKey='', lastDeathScore='', nameTimer=null
+let lastHeartsKey='', lastHotbarKey='', lastNameKey='', nameTimer=null
 let prevHp=null, prevSerial=null, regenUntil=0
 
 export function triggerRegen(ms=5000){
@@ -170,7 +170,7 @@ export function triggerRegen(ms=5000){
 }
 
 export function renderHud({me, state, slot, practice}={}){
-  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), nameEl=$('selectedName'), deathScoreEl=$('deathScore')
+  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), nameEl=$('selectedName'), deathKills=$('deathKills')
   if(!bottom||!heartsEl||!hotbarEl||!nameEl)return
   bottom.dataset.v2='1'
 
@@ -179,21 +179,17 @@ export function renderHud({me, state, slot, practice}={}){
       heartsEl.innerHTML='';heartsEl.className=''
       hotbarEl.innerHTML=''
       nameEl.textContent='';nameEl.classList.remove('fade')
-      if(deathScoreEl)deathScoreEl.textContent=''
       clearTimeout(nameTimer);nameTimer=null
-      lastHeartsKey=lastHotbarKey=lastNameKey=lastDeathScore='none'
+      lastHeartsKey=lastHotbarKey=lastNameKey='none'
     }
     prevHp=null
     return
   }
 
   const dead=!!me.dead
-  if(deathScoreEl){
-    const ds=dead?String(me.kills??0):''
-    if(lastDeathScore!==ds){
-      lastDeathScore=ds
-      deathScoreEl.innerHTML=dead?'점수: <b>'+ds+'</b>':''
-    }
+  if(dead&&deathKills){
+    const kills=String(me.kills??0)
+    if(deathKills.textContent!==kills)deathKills.textContent=kills
   }
 
   // (a) Hearts: 10 red hearts left-aligned above XP bar (9x9 at 8px step) + absorption row above

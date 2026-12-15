@@ -56,10 +56,10 @@
   </div>
   <div id="experience" role="img" aria-label="경험치 0 · 전투용 기능이 없는 장식"></div>
   <div id="hotbar"></div><div id="item"></div><div id="belt"></div><div class="hp"><span id="hpbar"></span><strong id="hp"></strong></div></div>
- <div id="notice"></div><div id="death" hidden><h2>쓰러졌습니다!</h2><p id="deathScore"></p><p id="deathTimer"></p></div><div id="board" hidden></div>
+ <div id="notice"></div><div id="death" hidden><h2>쓰러졌습니다!</h2><p id="deathScore">점수: <b id="deathKills">0</b></p><p id="deathTimer"></p></div><div id="board" hidden></div>
  <div id="touch"><div id="pad"><b></b></div><button data-touch="jump">점프</button><button data-touch="hit">사용</button><button data-touch="use">설치</button><button data-touch="take">줍기</button></div>
 </div>
 <dialog id="modal" class="card"></dialog>
-<div id="toast" hidden role="status"></div>
+<div id="toast" hidden role="status"><span id="toastIcon" aria-hidden="true">✦</span><strong id="toastTitle">야마 알림</strong><span id="toastText"></span></div>
 <script type="module" src="ui.js"></script>
 </body></html>
