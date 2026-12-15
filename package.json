@@ -1,0 +1,17 @@
+{
+  "name": "yama-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "three": "0.184.0",
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

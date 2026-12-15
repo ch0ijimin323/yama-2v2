@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"><title>야마 · 2 대 2 팀 데스매치</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="ui.css"></head>
+<body>
+<div id="home">
+ <div id="sky"><div class="sun"></div><div class="haze"></div><img class="island" src="island.png" alt=""><div id="motes"></div></div>
+ <header><div class="brand"><img src="mark.svg" alt="">YAMA</div>
+ <nav><button data-do="help"><i data-icon="book"></i><span>플레이 방법</span></button><button data-do="sound" aria-label="소리 끄기"></button><button data-do="full" aria-label="전체 화면"><i data-icon="full"></i></button></nav></header>
+ <main id="menu">
+  <div id="title"><h1 aria-label="야마"><svg viewBox="-6 -6 168 80" aria-hidden="true">
+    <defs>
+    <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".59" stop-color="#fff"/><stop offset=".6" stop-color="#ddf2ff"/><stop offset="1" stop-color="#c1e4ff"/></linearGradient>
+    <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff981"/><stop offset=".59" stop-color="#ffdd3b"/><stop offset=".6" stop-color="#ffbf1e"/><stop offset="1" stop-color="#ffa422"/></linearGradient>
+    <path id="ya" fill-rule="evenodd" d="M10 4H36V8H42V14H46V48H42V54H36V58H10V54H4V48H0V14H4V8H10ZM17 17V21H15V41H17V45H29V41H31V21H29V17ZM51 0H66V11H77V24H66V36H77V49H66V63H51Z"/>
+    <path id="ma" fill-rule="evenodd" d="M83 4H127V58H83ZM98 18V44H112V18ZM133 0H148V24H159V38H148V63H133Z"/>
+    <g id="both"><use href="#ya"/><use href="#ma"/></g></defs>
+    <use href="#both" y="7" stroke="#12223d" stroke-width="7"/><use href="#both" y="3.5" stroke="#192541" stroke-width="7"/>
+    <use href="#both" stroke="#192541" stroke-width="7"/><use href="#ya" fill="#779dc9" y="4"/><use href="#ma" fill="#ce6721" y="4"/><use href="#ya" fill="url(#snow)"/><use href="#ma" fill="url(#gold)"/>
+    <path fill="white" d="M85 6H103V9H85ZM135 2H145V5H135Z"/>
+  </svg></h1>
+  <div class="tag"><b>2 VS 2</b><span></span>팀 데스매치</div></div>
+  <section id="start">
+    <div class="field"><i data-icon="user"></i><input id="name" maxlength="12" aria-label="닉네임" placeholder="닉네임 입력" autocomplete="off"><button data-do="dice" aria-label="무작위 닉네임"><i data-icon="dice"></i></button></div>
+    <button class="cta yellow" data-do="create"><i data-icon="plus"></i>방 만들기</button>
+    <button class="cta white" data-do="join"><i data-icon="door"></i>코드로 참가</button>
+    <button class="quiet" data-do="practice"><i data-icon="target"></i>혼자 연습하기</button>
+  </section>
+  <section id="join" hidden>
+    <div class="field"><i data-icon="door"></i><input id="code" aria-label="방 코드" placeholder="6자리 방 코드" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+    <button class="cta yellow" data-do="enter">참가하기</button>
+    <button class="cta white" data-do="back">뒤로</button>
+  </section>
+ </main>
+ <main id="room" class="card" hidden></main>
+ <footer><span id="online">서버 연결 중</span><span>YAMA &nbsp; / &nbsp; v1.0</span></footer>
+</div>
+<div id="game" hidden>
+ <canvas id="view"></canvas><div id="damage"></div>
+ <div id="score"></div><div id="killFeed"></div>
+ <button id="pauseBtn" data-do="pause" aria-label="일시 정지 메뉴">Ⅱ</button>
+ <div id="aim"></div><div id="charge"></div><div id="feedback"></div>
+ <div id="bottom"><div id="protection"></div><div id="selectedName"></div><div id="hearts"></div><div id="hotbar"></div><div id="item"></div><div id="belt"></div><div class="hp"><span id="hpbar"></span><strong id="hp"></strong></div></div>
+ <div id="notice"></div><div id="death" hidden><h2>쓰러졌습니다!</h2><p id="deathTimer"></p></div><div id="board" hidden></div>
+ <div id="touch"><div id="pad"><b></b></div><button data-touch="jump">점프</button><button data-touch="hit">사용</button><button data-touch="use">설치</button><button data-touch="take">줍기</button></div>
+</div>
+<dialog id="modal" class="card"></dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="ui.js"></script>
+</body></html>
