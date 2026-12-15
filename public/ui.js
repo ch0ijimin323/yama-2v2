@@ -25,8 +25,11 @@ $('name').value=localStorage.yamaName||randName()
 const escape=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let sound=localStorage.yamaSound!=='off',audio
 const soundBtn=document.querySelector('[data-do=sound]')
+const soundAction=()=>sound?'소리 끄기':'소리 켜기'
 function setSound(){
- soundBtn.innerHTML=icon(sound?'sound':'mute');soundBtn.ariaLabel=sound?'소리 끄기':'소리 켜기'
+ soundBtn.innerHTML=icon(sound?'sound':'mute');soundBtn.ariaLabel=soundAction()
+ const menuSound=$('modal').querySelector('[data-do=sound]')
+ if(menuSound)menuSound.textContent=soundAction()
 }
 setSound()
 function beep(freq=530,duration=.08,type='sine'){
@@ -51,8 +54,8 @@ function modal(html, cls=''){
 const button=(action,text,style='yellow')=>'<button class="cta '+style+'" data-do="'+action+'">'+text+'</button>'
 function help(){
  modal('<h2>플레이 방법</h2><p>방 코드를 친구와 공유하고 4명이 준비하면 방장이 시작해요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
- [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','Ctrl / W 두 번 · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 (길게)'],['설치 · 활 · 황금 사과','오른쪽 클릭'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
- '<p>좌클릭으로 공격하고, 길게 눌러 블록을 부수세요. 우클릭으로 검 방어·블록 설치·활 당기기·황금 사과 먹기를 할 수 있어요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p>'+button('close','확인'))
+ [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','W 두 번 또는 Ctrl · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 · 길게 누르기'],['칼 방어 · 설치 · 활 · 황금 사과','오른쪽 클릭 (유지)'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
+ '<p>좌클릭으로 클릭할 때마다 공격하고, 길게 눌러 블록을 부수세요. 검을 들고 오른쪽 클릭을 유지하면 칼 방어로 정면 피해를 줄이며, 블록 설치·활 당기기·황금 사과 먹기도 오른쪽 클릭으로 사용해요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p><p>허기와 경험치 표시는 장식이며 전투에 영향을 주지 않아요.</p>'+button('close','확인'))
 }
 let socket,id,room,scene,match,current,me,phase='home',slot=0,loading=false,playing=false,resumeHint=false,lockReq=0,keys={},atk=0,uses=0,ctrlDown=false,wDoubleSprint=false,lastWDown=0
 const clearInput=()=>{keys={};ctrlDown=false;wDoubleSprint=false}
@@ -200,7 +203,7 @@ function pause(){
  if(phase!=='match')return
  playing=false;resumeHint=false;lockReq++;clearInput();document.exitPointerLock?.()
  if(me&&current)hud()
- modal('<h2>게임 메뉴</h2><div class="mc-menu-btns"><button class="mc-btn" data-do="resume">게임으로 돌아가기</button><button class="mc-btn" data-do="help">플레이 방법</button><button class="mc-btn" data-do="leave">방 나가기</button></div>','mc-pause')
+ modal('<h2>게임 메뉴</h2><div class="mc-menu-btns"><button class="mc-btn" data-do="resume">게임으로 돌아가기</button><button class="mc-btn" data-do="help">플레이 방법</button><button class="mc-btn" data-do="sound">'+soundAction()+'</button><button class="mc-btn" data-do="leave">방 나가기</button></div>','mc-pause')
 }
 function play(resuming=false){
  if(phase!=='match')return

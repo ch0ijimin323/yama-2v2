@@ -5,7 +5,7 @@ export const REACH=3, BLOCK_REACH=4.5
 export const SPEED=1.5
 export const tiers=['일반','고급','희귀','영웅','전설']
 export const tint=['#dae4ed','#85ee7e','#4edaff','#d496ff','#ffcb39']
-export const SWORD=[5,6,7,8,8]
+export const SWORD=[5,6,7,8,9]
 export const blockNames=['공기','잔디','흙','바위','나무','잎','벽돌','기반암','꽃잎','모래']
 // Break hardness per block id (-1 never breaks) and whether the block is slow to break without the pick.
 export const HARDNESS=[0,.6,.5,1.5,2,.2,2,-1,.2,.5,.6]

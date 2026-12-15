@@ -2,7 +2,7 @@ import * as T from './three.module.js'
 import * as art from './art.js'
 import {SIZE,HEIGHT,BLOCK_REACH,terrain,at,trace,aim,eye,rng,tint} from './rules.js'
 
-const BASE_FOV=76,SPRINT_FOV_SCALE=1.14,FULL_DRAW_FOV_SCALE=.84
+const BASE_FOV=70,SPRINT_FOV_SCALE=1.14,FULL_DRAW_FOV_SCALE=.84
 const AVATAR_BODY_HEIGHT=1.8,AVATAR_MODEL_HEIGHT=22
 
 const palette=['','#76bf45','#925735','#888897','#814b2b','#409834','#b56d58','#484563','#ff8ead','#ffc679','#88b93d']
@@ -172,12 +172,12 @@ export function makeScene(canvas){
  const crackGeo=new T.BoxGeometry(1.008,1.008,1.008)
  // The original's look speed at its default sensitivity (setting 0.5, shown as 100%): (0.5*0.6+0.2)^3 * 8 * 0.15 = 0.15 degrees per mouse count.
  const LOOK=(.5*.6+.2)**3*8*.15*Math.PI/180
- let yaw=0,pitch=0,ground,self,state,map,id,outline,slot=0,swing=0,hasSword=false,itemKey='',last=performance.now(),frame,resetCam=true,dirty=false,lastEnd=null,hurtAnim=0,hurtDir=1
+ let yaw=0,pitch=0,ground,self,state,map,id,outline,slot=0,swing=0,hasSword=false,itemKey='',last=performance.now(),frame,resetCam=true,dirty=false,lastEnd=null,hurtAnim=0,hurtDir=1,walkPhase=0,walkAmp=0
  const heroes=new Map(),drops=new Map(),arrows=new Map(),cracks=new Map(),rays=[]
  function stop(){
    cancelAnimationFrame(frame);clear(scene);clear(equipped)
    heroes.clear();drops.clear();arrows.clear();cracks.clear();rays.length=0
-   state=null;self=null;itemKey='';dirty=false;lastEnd=null;hurtAnim=0
+   state=null;self=null;itemKey='';dirty=false;lastEnd=null;hurtAnim=0;walkPhase=0;walkAmp=0
    cam.fov=BASE_FOV;cam.updateProjectionMatrix()
  }
  function begin(match,local){
@@ -220,7 +220,7 @@ export function makeScene(canvas){
      sword.scale.setScalar(.034/.082);sword.position.set(0,-7.65,2.5)
      rightArm.add(sword)
      g.add(avatar,nameplate(p),shield)
-     heroes.set(p.id,{g,avatar,rightArm,sword,shield,swing:0,prev:null,next:null,span:50,serial:0})
+     heroes.set(p.id,{g,avatar,rightArm,sword,shield,swing:0,walkPhase:0,walkAmp:0,prev:null,next:null,span:50,serial:0})
      scene.add(g)
    }
    frame=requestAnimationFrame(draw)
@@ -312,8 +312,12 @@ export function makeScene(canvas){
    const dt=Math.min(.1,(t-last)/1000);last=t
    const f=1-Math.exp(-dt*24)
    pos.fromArray(eye(self))
-   const moving=cam.position.distanceTo(pos)>.07
+   const prevCamX=cam.position.x,prevCamZ=cam.position.z
    cam.position.lerp(pos,resetCam?1:f)
+   const hDist=resetCam?0:Math.hypot(cam.position.x-prevCamX,cam.position.z-prevCamZ)
+   const hSpeed=dt>1e-4?hDist/dt:0
+   walkPhase+=hDist*2.25
+   walkAmp+=(Math.min(1,hSpeed/6.5)-walkAmp)*(1-Math.exp(-dt*14))
    hurtAnim=Math.max(0,hurtAnim-dt*4.2)
    const hurtRoll=Math.sin(hurtAnim*Math.PI)*.15*hurtDir
    cam.rotation.set(pitch,yaw,hurtRoll,'YXZ')
@@ -332,16 +336,22 @@ export function makeScene(canvas){
      if(!hero)continue
      const {g,avatar,rightArm,sword,shield,prev,next}=hero
      g.visible=!p.dead;shield.visible=!!p.shield
+     const pgx=g.position.x,pgz=g.position.z
      if(prev&&next){
        const u=resetCam?1:T.MathUtils.clamp((now-next.t)/hero.span,0,1)
        g.position.set(prev.x+(next.x-prev.x)*u,prev.y+(next.y-prev.y)*u,prev.z+(next.z-prev.z)*u)
        const dy=Math.atan2(Math.sin(next.yaw-prev.yaw),Math.cos(next.yaw-prev.yaw))
        g.rotation.y=prev.yaw+dy*u
-       const walking=Math.hypot(next.x-prev.x,next.z-prev.z)>.03
-       avatar.position.y=walking?Math.abs(Math.sin(t*.012))*.095:0
      }else{
-       g.position.set(p.x,p.y,p.z);g.rotation.y=p.yaw;avatar.position.y=0
+       g.position.set(p.x,p.y,p.z);g.rotation.y=p.yaw
      }
+     const rd=resetCam?0:Math.hypot(g.position.x-pgx,g.position.z-pgz)
+     if(rd<2){
+       hero.walkPhase+=rd*2.4
+       const rs=dt>1e-4?rd/dt:0
+       hero.walkAmp+=(Math.min(1,rs/6)-hero.walkAmp)*(1-Math.exp(-dt*14))
+     }else hero.walkAmp=0
+     avatar.position.y=Math.abs(Math.sin(hero.walkPhase))*.095*hero.walkAmp
      hero.swing=Math.max(0,hero.swing-dt*4.2)
      const hs=p.blocking?0:Math.sin(hero.swing*Math.PI)
      const held=currentItem(p,p.selected||0)
@@ -373,26 +383,37 @@ export function makeScene(canvas){
      ray.material.opacity-=dt*6
      if(ray.material.opacity<=0){scene.remove(ray);clear(ray);rays.splice(i,1)}
    }
-   swing=Math.max(0,swing-dt*5)
-   const blocking=self.blocking&&hasSword
-   const swingAngle=blocking?0:Math.sin(swing*Math.PI),portrait=cam.aspect<1
+   swing=Math.max(0,swing-dt*4.6)
+   const blocking=self.blocking&&hasSword,portrait=cam.aspect<1
+   const sp=swing>0?1-swing:0
+   const s1=Math.sin(sp*Math.PI),s2=Math.sin(Math.sqrt(sp)*Math.PI),s3=Math.sin(sp*sp*Math.PI)
+   const bobX=Math.sin(walkPhase)*.026*walkAmp
+   const bobY=-Math.abs(Math.cos(walkPhase))*.028*walkAmp+(1-walkAmp)*.004*Math.sin(t*.004)
    equipped.scale.setScalar(portrait?.72:1)
-   let ex=(portrait?Math.max(.23,.42*cam.aspect):Math.min(.39,.29*cam.aspect))-swingAngle*.13
-   let ey=(portrait?-.46:-.32)+(moving?.022:.006)*Math.sin(t*.009)
+   let ex=(portrait?Math.max(.23,.42*cam.aspect):Math.min(.39,.29*cam.aspect))+bobX
+   let ey=(portrait?-.46:-.32)+bobY
    let ez=portrait?-.82:-.74
-   let erx=-.35-swingAngle*.94,ery=-.28,erz=.27+swingAngle*.62
+   let erx=-.35,ery=-.28,erz=.27
    if(blocking){
-     ex-=.12;ey+=.08
-     erx=-.14;ery=-.26;erz=.92
+     ex-=.15;ey+=.09;ez+=.04
+     erx=-.42-s1*.3;ery=-.46;erz=1.08-s1*.14
    }else if(drawPct>0){
-     ex-=drawPct*.07
-     ey+=drawPct*.05+(drawPct>.85?Math.sin(t*.07)*.006:0)
-     ez+=drawPct*.18
-     erx+=drawPct*.25;ery+=drawPct*.18
+     const k=Math.min(1,drawPct)
+     const q=k>.82?Math.sin(t*.075)*.006:0
+     ex-=k*.05;ey+=k*.24+q;ez+=k*.16
+     erx=-.35+(0.31)*k;ery=-.28+(0.42)*k;erz=.27*(1-k)+.02*k
    }else if(eatPct>0){
-     const chew=Math.abs(Math.sin(t*.026))
-     ex-=.18;ey+=.12+chew*.07;ez+=.14
-     erx+=.22+chew*.28;erz-=.2
+     const chew=Math.sin(t*.034)
+     ex-=.16;ey+=.18+Math.abs(chew)*.065;ez+=.16
+     erx+=.25+chew*.24;erz-=.18
+   }else if(swing>0){
+     // 1.8.8-style arc swing: sweeps across and rotates edge-on so the blade side profile shows vertically mid-arc
+     ex-=s2*.26
+     ey+=Math.sin(Math.sqrt(sp)*Math.PI*2)*.07-s1*.08
+     ez-=s1*.18
+     erx=-.35-s2*.78+s3*.24
+     ery=-.28+s2*1.15
+     erz=.27-s2*.25+s3*.42
    }
    equipped.rotation.set(erx,ery,erz)
    equipped.position.set(ex,ey,ez)
