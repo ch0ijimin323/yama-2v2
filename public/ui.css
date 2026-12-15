@@ -106,16 +106,14 @@ body:has(#game:not([hidden])) #toast{top:max(14px,env(safe-area-inset-top));bord
 #aim::after{left:calc(var(--gui,3px)*7);top:0;width:var(--gui,3px);height:100%}
 #aim.hit{transform:translate(-50%,-50%) scale(1.22)}
 #aim.crit{transform:translate(-50%,-50%) scale(1.38)}
-/* Attack cooldown & draw/eat thin bar right below crosshair */
+/* Item-use progress below the crosshair */
 #charge{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;z-index:4}
 #charge:empty{display:none}
-#charge .cool-bar{width:34px;height:5px;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.9);border-radius:0;overflow:hidden}
-#charge .cool-bar i{display:block;height:100%;background:#fff;transition:width 45ms linear}
-#charge .cool-bar.draw{width:46px}
-#charge .cool-bar.draw i{background:#ffd23b}
-#charge .cool-bar.draw.full i{background:#fff7a8}
-#charge .cool-bar.eat{width:46px}
-#charge .cool-bar.eat i{background:#7be866}
+#charge .use-bar{width:46px;height:5px;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.9);border-radius:0;overflow:hidden}
+#charge .use-bar i{display:block;height:100%;background:#fff;transition:width 45ms linear}
+#charge .use-bar.draw i{background:#ffd23b}
+#charge .use-bar.draw.full i{background:#fff7a8}
+#charge .use-bar.eat i{background:#7be866}
 #feedback{top:calc(50% + 34px);color:#ffff55;font-size:16px;max-width:min(88vw,480px);word-break:keep-all;text-shadow:2px 2px 0 #3f3f15;z-index:4}
 #feedback:not(:empty){padding:2px 8px;border-radius:0;background:rgba(0,0,0,.45)}
 #aim,#charge,#feedback,#killFeed,#score{pointer-events:none}

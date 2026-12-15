@@ -5,7 +5,7 @@ export const REACH=3, BLOCK_REACH=4.5
 export const SPEED=1.5
 export const tiers=['일반','고급','희귀','영웅','전설']
 export const tint=['#dae4ed','#85ee7e','#4edaff','#d496ff','#ffcb39']
-export const SWORD=[4,5,6,7,8]
+export const SWORD=[5,6,7,8,8]
 export const blockNames=['공기','잔디','흙','바위','나무','잎','벽돌','기반암','꽃잎','모래']
 // Break hardness per block id (-1 never breaks) and whether the block is slow to break without the pick.
 export const HARDNESS=[0,.6,.5,1.5,2,.2,2,-1,.2,.5,.6]
@@ -55,12 +55,46 @@ export const height=p=>p.crouch?1.5:1.8
 export function intersects(p,x,y,z) {
   return p.x+.3>x&&p.x-.3<x+1&&p.y+height(p)>y&&p.y<y+1&&p.z+.3>z&&p.z-.3<z+1
 }
-function blocked(p,map,x=p.x,y=p.y,z=p.z){
-  if(x<.3||z<.3||x>SIZE-.3||z>SIZE-.3||y<0)return true
-  for(let a=Math.floor(x-.3);a<=Math.floor(x+.3);a++)
-    for(let c=Math.floor(z-.3);c<=Math.floor(z+.3);c++)
-      for(let b=Math.floor(y);b<=Math.floor(y+height(p));b++)if(at(map,a,b,c))return true
-  return false
+function bodyBox(p,x=p.x,y=p.y,z=p.z){
+  return {min:[x-.3,y,z-.3],max:[x+.3,y+height(p),z+.3]}
+}
+function* solidCells(map,{min,max}){
+  // Face contact is not overlap. Ignore floating-point error at voxel boundaries.
+  const epsilon=1e-9
+  for(let x=Math.floor(min[0]+epsilon);x<Math.ceil(max[0]-epsilon);x++)
+    for(let y=Math.floor(min[1]+epsilon);y<Math.ceil(max[1]-epsilon);y++)
+      for(let z=Math.floor(min[2]+epsilon);z<Math.ceil(max[2]-epsilon);z++)
+        if(at(map,x,y,z))yield [x,y,z]
+}
+function sweepAxis(p,map,axis,distance){
+  if(!distance)return 0
+  const axisIndex=axis==='x'?0:axis==='y'?1:2
+  const box=bodyBox(p),towardMax=distance>0
+  const extent=towardMax?(axis==='y'?height(p):.3):(axis==='y'?0:-.3)
+  const limit=towardMax?(axis==='y'?Infinity:SIZE):0
+  let end=towardMax?Math.min(p[axis]+distance,limit-extent):Math.max(p[axis]+distance,limit-extent)
+  const swept={min:box.min.slice(),max:box.max.slice()}
+  const boundary=towardMax?swept.max:swept.min
+  boundary[axisIndex]=end+extent
+  for(const cell of solidCells(map,swept)){
+    const contact=cell[axisIndex]+(towardMax?0:1)-extent
+    if(towardMax&&p[axis]<=contact)end=Math.min(end,contact)
+    if(!towardMax&&p[axis]>=contact)end=Math.max(end,contact)
+  }
+  const moved=end-p[axis]
+  if(end!==p[axis]+distance)p['v'+axis]=0
+  p[axis]=end
+  return moved
+}
+function sneakMovement(p,map){
+  const reduce=d=>Math.abs(d)<=.05?0:d-Math.sign(d)*.05
+  const supported=(dx,dz)=>!solidCells(map,bodyBox(p,p.x+dx,p.y-1,p.z+dz)).next().done
+  let x=p.vx,z=p.vz
+  while(x&&!supported(x,0))x=reduce(x)
+  while(z&&!supported(0,z))z=reduce(z)
+  // Independent axes may each have support while their combined move crosses a corner.
+  while(x&&z&&!supported(x,z)){x=reduce(x);z=reduce(z)}
+  return [x,z]
 }
 // One 20 Hz tick of walking, sprinting, sneaking, jumping and falling. Returns the fall damage taken on landing.
 // Original speeds are walk 4.317 b/s, sprint 5.612, sneak 1.295, all multiplied by SPEED; jump apex about 1.25 blocks; no fall damage up to 3 blocks.
@@ -72,31 +106,24 @@ export function step(p,i,map) {
   p.sprint=sprint
   if(was&&i.jump){
     p.vy=.42
-    if(sprint){p.vx-=s*.2*SPEED;p.vz-=c*.2*SPEED}
+    if(sprint){p.vx-=s*.2;p.vz-=c*.2}
   }
   const scale=.98*(sneak?.3:1)*slow,f=forward*scale,r=right*scale,d=f*f+r*r
   if(d>1e-7){
     const k=SPEED*(was?(sprint?.13:.1):(sprint?.026:.02))/Math.sqrt(Math.max(d,1))
     p.vx+=(r*c-f*s)*k;p.vz+=(-f*c-r*s)*k
   }
-  // Sneaking stops a step that would leave the ground, as the original does.
-  const slide=(axis,v)=>{
-    if(!v)return
-    const prev=p[axis];p[axis]+=v
-    const wall=blocked(p,map)
-    if(wall||(sneak&&was&&!blocked(p,map,p.x,p.y-.6,p.z))){p[axis]=prev;if(wall)p['v'+axis]=0}
-  }
-  slide('x',p.vx);slide('z',p.vz)
-  const dy=p.vy,n=Math.max(1,Math.ceil(Math.abs(dy)/.4));let damage=0
-  p.ground=false
-  for(let j=0;j<n;j++){
-    const prev=p.y;p.y+=dy/n
-    if(blocked(p,map)){
-      p.y=dy<0?Math.floor(prev+1e-6):prev
-      if(dy<0){p.ground=true;damage=Math.max(0,Math.ceil(p.fall-3));p.fall=0}
-      p.vy=0;break
-    }
-    if(dy<0)p.fall-=dy/n
+  const [dx,dz]=sneak&&was?sneakMovement(p,map):[p.vx,p.vz]
+  const dy=p.vy
+  const movedY=sweepAxis(p,map,'y',dy)
+  sweepAxis(p,map,'x',dx)
+  sweepAxis(p,map,'z',dz)
+  p.ground=dy<0&&p.vy===0
+  if(movedY<0)p.fall-=movedY
+  let damage=0
+  if(p.ground){
+    damage=Math.max(0,Math.ceil(p.fall-3-1e-9))
+    p.fall=0
   }
   p.vy=(p.vy-.08)*.98
   const friction=was?.546:.91

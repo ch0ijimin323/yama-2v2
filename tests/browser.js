@@ -30,7 +30,7 @@ try{
  await p.click('#view',{position:{x:390,y:370}})
  await p.keyboard.press('2')
  await p.waitForSelector('#hotbar [data-slot="1"].active')
- // The bow takes a full second to draw; three full arrows (9 each) knock the 20 health target out.
+ // Draw the bow for a full second per shot and keep shooting until the target is knocked out.
  for(let shot=0;shot<6&&await p.evaluate(()=>document.querySelector('#score b').textContent!=='1');shot++){
    await p.mouse.down({button:'right'});await p.waitForTimeout(1100)
    await p.mouse.up({button:'right'});await p.waitForTimeout(500)

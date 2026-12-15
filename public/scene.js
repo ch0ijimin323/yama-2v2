@@ -169,7 +169,7 @@ export function makeScene(canvas){
  const crackGeo=new T.BoxGeometry(1.008,1.008,1.008)
  // The original's look speed at its default sensitivity (setting 0.5, shown as 100%): (0.5*0.6+0.2)^3 * 8 * 0.15 = 0.15 degrees per mouse count.
  const LOOK=(.5*.6+.2)**3*8*.15*Math.PI/180
- let yaw=0,pitch=0,ground,self,state,map,id,outline,slot=0,swing=0,itemKey='',last=performance.now(),frame,resetCam=true,dirty=false,lastEnd=null,hurtAnim=0,hurtDir=1
+ let yaw=0,pitch=0,ground,self,state,map,id,outline,slot=0,swing=0,hasSword=false,itemKey='',last=performance.now(),frame,resetCam=true,dirty=false,lastEnd=null,hurtAnim=0,hurtDir=1
  const heroes=new Map(),drops=new Map(),arrows=new Map(),cracks=new Map(),rays=[]
  function stop(){
    cancelAnimationFrame(frame);clear(scene);clear(equipped)
@@ -209,12 +209,14 @@ export function makeScene(canvas){
    const edges=new T.EdgesGeometry(new T.BoxGeometry(1.01,1.01,1.01))
    outline=new T.LineSegments(edges,new T.LineBasicMaterial({color:0xffffff}));scene.add(outline)
    for(const p of match.players)if(p.id!==local){
-     const g=new T.Group(),avatar=art.person(p.team),shield=new T.Mesh(new T.SphereGeometry(1.18,12,8),new T.MeshBasicMaterial({color:0xffea5a,transparent:true,opacity:.25}))
-     const arm=new T.Group(),sword=art.blade('#ffffff')
+     const {body:avatar,rightArm}=art.person(p.team)
+     const g=new T.Group(),shield=new T.Mesh(new T.SphereGeometry(1.18,12,8),new T.MeshBasicMaterial({color:0xffea5a,transparent:true,opacity:.25}))
+     const sword=art.blade('#ffffff')
      avatar.scale.setScalar(.082);avatar.rotation.y=Math.PI;shield.position.y=1
-     sword.scale.setScalar(.034);arm.position.set(.42,.72,-.24);arm.add(sword)
-     g.add(avatar,arm,nameplate(p),shield)
-     heroes.set(p.id,{g,avatar,arm,shield,swing:0,prev:null,next:null,span:50,serial:0})
+     sword.scale.setScalar(.034/.082);sword.position.set(0,-7.65,2.5)
+     rightArm.add(sword)
+     g.add(avatar,nameplate(p),shield)
+     heroes.set(p.id,{g,avatar,rightArm,sword,shield,swing:0,prev:null,next:null,span:50,serial:0})
      scene.add(g)
    }
    frame=requestAnimationFrame(draw)
@@ -233,7 +235,7 @@ export function makeScene(canvas){
    const item=currentItem(self,slot)
    const k=slot+':'+self.serial+':'+JSON.stringify(item)
    if(k===itemKey)return
-   itemKey=k;clear(equipped)
+   itemKey=k;hasSword=item?.k==='sword';clear(equipped)
    const model=buildHandModel(item)
    if(model)equipped.add(model)
  }
@@ -305,7 +307,7 @@ export function makeScene(canvas){
    if(dirty){ground.geometry.dispose();ground.geometry=geometry(map);dirty=false}
    const dt=Math.min(.1,(t-last)/1000);last=t
    const f=1-Math.exp(-dt*24)
-   pos.set(self.x,self.y+(self.crouch?1.27:1.62),self.z)
+   pos.fromArray(eye(self))
    const moving=cam.position.distanceTo(pos)>.07
    cam.position.lerp(pos,resetCam?1:f)
    hurtAnim=Math.max(0,hurtAnim-dt*4.2)
@@ -322,7 +324,7 @@ export function makeScene(canvas){
      if(p.id===id)continue
      const hero=heroes.get(p.id)
      if(!hero)continue
-     const {g,avatar,arm,shield,prev,next}=hero
+     const {g,avatar,rightArm,sword,shield,prev,next}=hero
      g.visible=!p.dead;shield.visible=!!p.shield
      if(prev&&next){
        const u=resetCam?1:T.MathUtils.clamp((now-next.t)/hero.span,0,1)
@@ -336,10 +338,16 @@ export function makeScene(canvas){
      }
      avatar.scale.y=p.crouch?.067:.082
      hero.swing=Math.max(0,hero.swing-dt*4.2)
-     const hs=Math.sin(hero.swing*Math.PI)
+     const hs=p.blocking?0:Math.sin(hero.swing*Math.PI)
      const held=currentItem(p,p.selected||0)
-     arm.visible=held?.k==='sword'||hero.swing>0
-     arm.rotation.set(-.35-hs*1.45,.12-hs*.35,-.15+hs*.55)
+     sword.visible=held?.k==='sword'
+     if(p.blocking){
+       rightArm.rotation.set(-1.28,0,.36,'ZXY')
+       sword.rotation.set(1.24,0,-.87)
+     }else{
+       rightArm.rotation.set(-hs*1.3,0,0)
+       sword.rotation.set(-.35,.12,.15)
+     }
      avatar.rotation.x=-hs*.26;avatar.position.z=-hs*.22
    }
    for(const entry of arrows.values()){
@@ -360,13 +368,17 @@ export function makeScene(canvas){
      if(ray.material.opacity<=0){scene.remove(ray);clear(ray);rays.splice(i,1)}
    }
    swing=Math.max(0,swing-dt*5)
-   const swingAngle=Math.sin(swing*Math.PI),portrait=cam.aspect<1
+   const blocking=self.blocking&&hasSword
+   const swingAngle=blocking?0:Math.sin(swing*Math.PI),portrait=cam.aspect<1
    equipped.scale.setScalar(portrait?.72:1)
    let ex=(portrait?Math.max(.23,.42*cam.aspect):Math.min(.39,.29*cam.aspect))-swingAngle*.13
    let ey=(portrait?-.46:-.32)+(moving?.022:.006)*Math.sin(t*.009)
    let ez=portrait?-.82:-.74
    let erx=-.35-swingAngle*.94,ery=-.28,erz=.27+swingAngle*.62
-   if(drawPct>0){
+   if(blocking){
+     ex-=.12;ey+=.08
+     erx=-.14;ery=-.26;erz=.92
+   }else if(drawPct>0){
      ex-=drawPct*.07
      ey+=drawPct*.05+(drawPct>.85?Math.sin(t*.07)*.006:0)
      ez+=drawPct*.18

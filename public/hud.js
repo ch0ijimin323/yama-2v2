@@ -238,19 +238,16 @@ export function renderHud({me, state, slot, practice}={}){
     }).join('')
   }
 
-  // (c) Crosshair attack indicator (cool 0..1, hidden when full) + unified thin bar for draw/eat
-  const cool=typeof me.cool==='number'?Math.max(0,Math.min(1,me.cool)):1
+  // Item-use progress below the crosshair.
   const draw=typeof me.draw==='number'?Math.max(0,Math.min(1,me.draw)):0
   const eat=typeof me.eat==='number'?Math.max(0,Math.min(1,me.eat)):0
-  const showCool=cool<0.995
-  const coolPct=Math.round(cool*100), drawPct=Math.round(draw*100), eatPct=Math.round(eat*100)
-  const chargeKey=(showCool?coolPct:'')+'|'+(draw>0?drawPct:'')+'|'+(eat>0?eatPct:'')
+  const drawPct=Math.round(draw*100), eatPct=Math.round(eat*100)
+  const chargeKey=(draw>0?drawPct:'')+'|'+(eat>0?eatPct:'')
   if(lastChargeKey!==chargeKey){
     lastChargeKey=chargeKey
     let html=''
-    if(showCool)html+='<div class="cool-bar" aria-label="공격 충전 '+coolPct+'%"><i style="width:'+coolPct+'%"></i></div>'
-    if(draw>0)html+='<div class="cool-bar draw'+(draw>=0.98?' full':'')+'" aria-label="활 당김 '+drawPct+'%"><i style="width:'+drawPct+'%"></i></div>'
-    if(eat>0)html+='<div class="cool-bar eat" aria-label="먹는 중 '+eatPct+'%"><i style="width:'+eatPct+'%"></i></div>'
+    if(draw>0)html+='<div class="use-bar draw'+(draw>=0.98?' full':'')+'" aria-label="활 당김 '+drawPct+'%"><i style="width:'+drawPct+'%"></i></div>'
+    if(eat>0)html+='<div class="use-bar eat" aria-label="먹는 중 '+eatPct+'%"><i style="width:'+eatPct+'%"></i></div>'
     chargeEl.innerHTML=html
   }
 

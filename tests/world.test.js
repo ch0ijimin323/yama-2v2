@@ -62,11 +62,11 @@ test('이동 중 몸통은 벽과 지도 경계를 통과하지 않는다', () =
   const p = player()
   map[index(6, 1, 4)] = 6
   for (let i = 0; i < 30; i++) step(p, { d: true }, map)
-  assert.ok(p.x > 5.5 && p.x + 0.3 <= 6)
+  close(p.x, 6 - 0.3)
   assert.equal(intersects(p, 6, 1, 4), false)
   assert.equal(intersects({ ...p, x: 5.8 }, 6, 1, 4), true)
   for (let i = 0; i < 60; i++) step(p, { a: true }, map)
-  assert.ok(p.x >= 0.3 && p.x < 0.5)
+  close(p.x, 0.3)
 })
 
 test('점프는 지상에서만 시작하고 높이는 약 1.25블록이며 한 칸 위는 오르고 두 칸은 못 오른다', () => {
@@ -108,20 +108,66 @@ test('3블록까지는 낙하 피해가 없고 그 위로는 블록당 반 칸�
   assert.equal(landed(7.5), 5)
 })
 
-test('웅크리면 가장자리에서 떨어지지 않고 서 있을 때는 떨어진다', () => {
-  const edge = () => {
-    const map = new Uint8Array(SIZE * SIZE * HEIGHT)
-    for (let x = 0; x < 6; x++) for (let z = 0; z < SIZE; z++) map[index(x, 0, z)] = 7
-    return map
+test('걷거나 달릴 때 벽 면에서 정확히 0.3블록 앞에 멈춘다', () => {
+  const map = flatWorld()
+  map[index(4, 1, 6)] = 6
+  for (const sprint of [false, true]) {
+    const p = { ...player(), yaw: Math.PI }
+    for (let i = 0; i < 30; i++) step(p, { w: true, sprint }, map)
+    close(p.z, 5.7)
+    close(p.vz, 0)
   }
-  const sneaker = { ...player(), x: 5.5, z: 10, yaw: Math.PI / 2 * 3 }
-  const map = edge()
-  for (let i = 0; i < 80; i++) step(sneaker, { w: true, crouch: true }, map)
-  assert.equal(sneaker.y, 1)
-  assert.ok(sneaker.x < 6.31, `sneaker stopped at ${sneaker.x}`)
-  const walker = { ...player(), x: 5.5, z: 10, yaw: Math.PI / 2 * 3 }
-  for (let i = 0; i < 40; i++) step(walker, { w: true }, map)
-  assert.ok(walker.y < 0.5, '서서 걸으면 가장자리 밖으로 떨어진다')
+})
+
+test('한 틱에 벽을 가로지르는 이동도 접촉면에서 멈추고 옆으로 미끄러진다', () => {
+  const map = flatWorld()
+  for (let z = 0; z < SIZE; z++) map[index(1, 1, z)] = 6
+  const p = { ...player(), vx: -4, vy: -0.1, vz: 0.4 }
+  for (let i = 0; i < 2; i++) {
+    p.vx = -4
+    step(p, {}, map)
+    close(p.x, 2.3)
+    close(p.vx, 0)
+  }
+  close(p.z, 4.5 + 0.4 * (1 + 0.546))
+  assert.equal(p.ground, true)
+})
+
+test('충돌은 Y, X, Z 순서로 처리해 낙하와 모서리의 접촉 위치를 결정한다', () => {
+  const map = flatWorld()
+  map[index(4, 1, 4)] = 6
+  map[index(5, 2, 5)] = 6
+  const p = { ...player(), y: 2.4, ground: false, vx: 0.6, vy: -0.6, vz: 0.6 }
+  step(p, {}, map)
+  close(p.y, 2)
+  close(p.x, 5.1)
+  close(p.z, 4.7)
+  assert.equal(p.ground, true)
+})
+
+test('달리기 점프 추진력 0.2에는 이동 가속 배율을 적용하지 않는다', () => {
+  const p = player()
+  step(p, { w: true, jump: true, sprint: true }, flatWorld())
+  close(4.5 - p.z, 0.2 + 0.98 * 0.13 * SPEED)
+  close(p.y, 1.42)
+})
+
+test('웅크리고 접근하면 1칸과 3칸 낭떠러지의 경계를 0.29~0.30블록 넘어 멈춘다', () => {
+  for (const drop of [1, 3]) {
+    const map = flatWorld()
+    for (let x = 0; x < SIZE; x++) {
+      for (let z = 0; z < SIZE; z++) map[index(x, z < 6 ? 3 : 3 - drop, z)] = 7
+    }
+    const approach = { ...player(), x: 10, y: 4, z: 5.2, yaw: Math.PI }
+    const sneaker = { ...approach, crouch: true }
+    for (let i = 0; i < 80; i++) step(sneaker, { w: true, crouch: true }, map)
+    close(sneaker.y, 4)
+    const overhang = sneaker.z - 6
+    assert.ok(overhang >= 0.29 && overhang < 0.30, `sneaker stopped ${overhang} blocks past the edge`)
+    const walker = { ...approach }
+    for (let i = 0; i < 40; i++) step(walker, { w: true }, map)
+    close(walker.y, approach.y - drop)
+  }
 })
 
 test('조준 벡터에 좌우 회전과 상하 각도가 반영되고 웅크리면 눈높이가 낮아진다', () => {

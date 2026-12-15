@@ -52,7 +52,7 @@ const button=(action,text,style='yellow')=>'<button class="cta '+style+'" data-d
 function help(){
  modal('<h2>플레이 방법</h2><p>방 코드를 친구와 공유하고 4명이 준비하면 방장이 시작해요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
  [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','Ctrl / W 두 번 · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 (길게)'],['설치 · 활 · 황금 사과','오른쪽 클릭'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
- '<p>좌클릭으로 공격하거나 블록을 부수고, 우클릭으로 블록 설치·활 당기기·황금 사과 먹기를 할 수 있어요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p>'+button('close','확인'))
+ '<p>좌클릭으로 공격하고, 길게 눌러 블록을 부수세요. 우클릭으로 검 방어·블록 설치·활 당기기·황금 사과 먹기를 할 수 있어요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p>'+button('close','확인'))
 }
 let socket,id,room,scene,match,current,me,phase='home',slot=0,loading=false,playing=false,resumeHint=false,lockReq=0,keys={},atk=0,uses=0,ctrlDown=false,wDoubleSprint=false,lastWDown=0
 const clearInput=()=>{keys={};ctrlDown=false;wDoubleSprint=false}
