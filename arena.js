@@ -30,7 +30,7 @@ function spawn(p,now){
   const side=p.room.players.filter(q=>q.team===p.team).indexOf(p)
   const offset=side===0?-.55:.55
   Object.assign(p,{x:p.team?36.5:3.5,z:20+(p.team?-offset:offset),y:4,yaw:p.team?Math.PI/2:-Math.PI/2,pitch:0,ground:true,
-    vx:0,vy:0,vz:0,fall:0,crouch:false,sprint:false,sprintLock:false,using:false,blocking:false,hp:MAXHP,absorb:0,absorbTicks:0,hurt:0,draw:0,eat:0,mine:null,
+    vx:0,vy:0,vz:0,fall:0,jumpTicks:0,crouch:false,sprint:false,sprintLock:false,using:false,blocking:false,hp:MAXHP,absorb:0,absorbTicks:0,hurt:0,draw:0,eat:0,mine:null,
     regen:0,fx:0,placeCd:0,shield:now+(p.dummy?0:SHIELD),dead:0,input:{},atk:0,seenAtk:0,uses:0,seenUses:0,last:0,selected:0,serial:(p.serial||0)+1,bag:equipment(),lastHit:null})
 }
 export function begin(r,now){
@@ -116,12 +116,12 @@ function findTarget(r,p){
 function melee(r,p,t,item,now){
   const crit=!p.ground&&p.vy<0&&p.fall>0
   const power=attackDamage(item)*(crit?1.5:1)
-  const push=p.sprint?.9:.4
   const dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz)||1
   if(damage(r,t,power,p,now,[dx/len,dz/len],crit)){
-    t.vx=t.vx/2-Math.sin(p.yaw)*push;t.vz=t.vz/2-Math.cos(p.yaw)*push
+    t.vx=t.vx/2+dx/len*.4;t.vz=t.vz/2+dz/len*.4
     if(t.ground)t.vy=Math.min(.4,t.vy/2+.4)
     if(p.sprint){
+      t.vx-=Math.sin(p.yaw)*.5;t.vz-=Math.cos(p.yaw)*.5
       t.vy+=.1
       p.vx*=.6;p.vz*=.6;p.sprint=false;p.sprintLock=true
     }
