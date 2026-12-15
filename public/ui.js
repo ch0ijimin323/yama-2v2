@@ -180,7 +180,7 @@ function hud(){
  }
  $('death').hidden=!p.dead
  if(p.dead)$('deathTimer').textContent='부활까지 '+(p.dead/1000).toFixed(1)+'초'
- $('notice').textContent=p.dead?'':m.wait?Math.ceil(m.wait/1000):!playing?(resumeHint?'화면을 클릭해 계속':coarse?'화면을 터치해 시작':'화면 클릭으로 시작'):''
+ $('notice').textContent=p.dead||$('modal').open?'':m.wait?Math.ceil(m.wait/1000):!playing?(resumeHint?'화면을 클릭해 계속':coarse?'화면을 터치해 시작':'화면 클릭으로 시작'):''
  const near=(m.drops||[]).some(d=>Math.hypot(d.x-p.x,d.y-p.y,d.z-p.z)<2.3)
  $('protection').textContent=p.dead?'':near?'전설 검 · '+(coarse?'줍기':'F 키로 교체'):p.shield&&!m.wait?'◆ 부활 보호 '+(p.shield/1000).toFixed(1)+'초':''
  if(!$('board').hidden)$('board').innerHTML=scores()
@@ -212,7 +212,7 @@ function play(resuming=false){
    if(req!==lockReq||phase!=='match'||$('modal').open||document.pointerLockElement===$('view'))return
    lockReq++
    if(resuming){playing=false;resumeHint=true;if(me&&current)hud()}
-   else toast('화면을 드래그해 시점을 돌릴 수 있어요.')
+   else toast('마우스를 움직여 시점을 돌릴 수 있어요.')
   }
   document.addEventListener('pointerlockerror',fail,{once:true})
   try{
