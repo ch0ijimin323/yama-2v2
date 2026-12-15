@@ -51,7 +51,7 @@ export function terrain(seed) {
   }
   return m
 }
-export const height=p=>p.crouch?1.5:1.8
+export const height=()=>1.8
 export function intersects(p,x,y,z) {
   return p.x+.3>x&&p.x-.3<x+1&&p.y+height(p)>y&&p.y<y+1&&p.z+.3>z&&p.z-.3<z+1
 }
@@ -104,8 +104,10 @@ export function step(p,i,map) {
   const forward=(+!!i.w)-(+!!i.s),right=(+!!i.d)-(+!!i.a),s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const sprint=!!i.sprint&&forward>0&&!sneak&&!p.using
   p.sprint=sprint
-  if(was&&i.jump){
+  p.jumpTicks=i.jump?Math.max(0,(p.jumpTicks??0)-1):0
+  if(was&&i.jump&&p.jumpTicks===0){
     p.vy=.42
+    p.jumpTicks=10
     if(sprint){p.vx-=s*.2;p.vz-=c*.2}
   }
   const scale=.98*(sneak?.3:1)*slow,f=forward*scale,r=right*scale,d=f*f+r*r
@@ -134,7 +136,7 @@ export function aim(p){
   const k=Math.cos(p.pitch)
   return [-Math.sin(p.yaw)*k,Math.sin(p.pitch),-Math.cos(p.yaw)*k]
 }
-export function eye(p){return [p.x,p.y+(p.crouch?1.27:1.62),p.z]}
+export function eye(p){return [p.x,p.y+(p.crouch?1.54:1.62),p.z]}
 export function trace(p,map,range){
   const dir=aim(p),o=eye(p),cell=o.map(Math.floor),sg=dir.map(Math.sign)
   const delta=dir.map(d=>d?Math.abs(1/d):Infinity)

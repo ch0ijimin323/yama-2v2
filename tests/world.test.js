@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  SIZE, HEIGHT, SPEED, terrain, index, at, intersects, step,
+  SIZE, HEIGHT, SPEED, terrain, index, at, height, intersects, step,
   aim, eye, trace, targetDistance, equipment
 } from '../public/rules.js'
 
@@ -93,6 +93,45 @@ test('점프는 지상에서만 시작하고 높이는 약 1.25블록이며 한 
   assert.ok(nearest > 4.2, '두 칸 벽은 계속 점프해도 넘지 못한다')
 })
 
+test('웅크린 몸 높이는 1.8이고 1.5 및 1.75 높이의 틈에서 막힌다', () => {
+  const map = flatWorld()
+  map[index(5, 3, 4)] = 6
+  for (const clearance of [1.5, 1.75, 2]) {
+    // Offset the feet to model a fractional gap under a voxel ceiling.
+    const p = { ...player(), y: 3 - clearance, vx: 1, ground: false, crouch: true }
+    close(height(p), 1.8)
+    step(p, { crouch: true }, map)
+    close(p.x, clearance === 2 ? 5.5 : 4.7)
+  }
+})
+
+test('낮은 천장 아래에서 점프를 누르면 10틱 간격으로 다시 뛴다', () => {
+  const map = flatWorld(), p = player()
+  map[index(4, 3, 4)] = 6
+  const held = { jump: true }
+  step(p, held, map)
+  close(p.y, 1.2)
+  for (let elapsed = 1; elapsed < 10; elapsed++) {
+    step(p, held, map)
+    assert.ok(p.y < 1.2, `unexpected jump after ${elapsed} ticks`)
+  }
+  assert.equal(p.ground, true)
+  step(p, held, map)
+  close(p.y, 1.2)
+})
+
+test('낮은 천장 아래에서 점프키를 뗐다 다시 누르면 대기 중에도 뛴다', () => {
+  const map = flatWorld(), p = player()
+  map[index(4, 3, 4)] = 6
+  const held = { jump: true }
+  step(p, held, map)
+  for (let elapsed = 1; elapsed <= 2; elapsed++) step(p, held, map)
+  assert.equal(p.ground, true)
+  step(p, {}, map)
+  step(p, held, map)
+  close(p.y, 1.2)
+})
+
 test('3블록까지는 낙하 피해가 없고 그 위로는 블록당 반 칸씩 피해를 받는다', () => {
   const landed = height => {
     const map = flatWorld(), p = { ...player(), y: 1 + height, ground: false }
@@ -179,7 +218,7 @@ test('조준 벡터에 좌우 회전과 상하 각도가 반영되고 웅크리�
   close(y, 0.5)
   close(z, 0)
   close(eye(p)[1], 2.62)
-  close(eye({ ...p, crouch: true })[1], 2.27)
+  close(eye({ ...p, crouch: true })[1], 2.54)
 })
 
 test('조준선은 사거리 안의 첫 블록과 직전 칸을 돌려준다', () => {
