@@ -14,7 +14,7 @@ function broadcast(r,m){
 }
 function lobby(r,notice=''){
   r.phase='lobby'
-  broadcast(r,{type:'lobby',code:r.code,host:r.players[0].id,players:roster(r),notice})
+  broadcast(r,{type:'lobby',code:r.code,teamSize:r.teamSize??2,host:r.players[0].id,players:roster(r),notice})
 }
 export function leave(p){
   const r=p.room
@@ -37,7 +37,7 @@ export function begin(r,now){
   const seed=randomInt(1,0x7fffffff)
   Object.assign(r,{phase:'match',seed,map:terrain(seed),start:now+(r.practice?0:3000),score:[0,0],drops:[],dropId:0,arrows:[],arrowId:0})
   for(const p of r.players){p.kills=0;p.deaths=0;spawn(p,r.start)}
-  broadcast(r,{type:'begin',players:roster(r),seed,practice:r.practice,start:r.start,now})
+  broadcast(r,{type:'begin',players:roster(r),seed,practice:r.practice,teamSize:r.teamSize??2,start:r.start,now})
   snapshot(r,now)
 }
 const remaining=(t,now)=>Math.max(0,t-now)
@@ -271,11 +271,11 @@ export function handle(p,msg,now=Date.now()){
     if(msg.type==='join'){
       r=rooms.get(msg.code)
       if(!r||r.practice)return error(s,'방을 찾을 수 없어요. 코드를 확인해 주세요.')
-      if(r.players.length>=4||r.phase!=='lobby')return error(s,'이미 가득 찼거나 경기 중인 방이에요.')
+      if(r.players.length>=2*(r.teamSize??2)||r.phase!=='lobby')return error(s,'이미 가득 찼거나 경기 중인 방이에요.')
     }else{
       let code
       do{code=String(randomInt(100000,1000000))}while(rooms.has(code))
-      r={code,players:[],practice:msg.type==='practice'}
+      r={code,players:[],practice:msg.type==='practice',teamSize:msg.teamSize===1?1:2}
       rooms.set(code,r)
     }
     p.room=r;p.ready=false;p.team=r.players.filter(x=>!x.team).length>r.players.length/2?1:0
@@ -291,13 +291,14 @@ export function handle(p,msg,now=Date.now()){
   }
   const r=p.room
   if(!r)return
+  const teamSize=r.teamSize??2
   if(r.phase==='lobby'){
     if(msg.type==='ready')p.ready=!p.ready
     else if(msg.type==='team'){
-      if(r.players.filter(x=>x.team!==p.team).length>=2)return error(s,'상대 팀 자리가 가득 찼어요.')
+      if(r.players.filter(x=>x.team!==p.team).length>=teamSize)return error(s,'상대 팀 자리가 가득 찼어요.')
       p.team=1-p.team;p.ready=false
     }else if(msg.type==='start'&&r.players[0]===p){
-      if(r.players.length!==4||!r.players.every(q=>q.ready))return error(s,'네 명 모두 준비해야 해요.')
+      if(r.players.length!==2*teamSize||!r.players.every(q=>q.ready))return error(s,'모든 참가자가 준비해야 해요.')
       return begin(r,now)
     }else return
     lobby(r);return

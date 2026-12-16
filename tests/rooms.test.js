@@ -98,3 +98,35 @@ test('four clients start a match and return to the lobby under a new host', asyn
     assert.ok(lobby.players.every(p => p.ready === false))
   }
 })
+
+test('duel rooms enforce one player per team and start with two ready players', async t => {
+  const url = await startServer(t)
+  const [host, guest, extra] = await Promise.all(Array.from({ length: 3 }, () => connect(t, url)))
+  host.send('create', { name: 'Host', teamSize: 1 })
+  await host.receive('self')
+  const { code, teamSize } = await host.receive('lobby')
+  assert.equal(teamSize, 1)
+
+  host.send('start')
+  assert.match((await host.receive('error')).text, /준비/)
+  guest.send('join', { name: 'Guest', code })
+  await guest.receive('self')
+  assert.deepEqual((await guest.receive('lobby')).players.map(p => p.team), [0, 1])
+  await host.receive('lobby')
+
+  extra.send('join', { name: 'Extra', code })
+  assert.match((await extra.receive('error')).text, /가득/)
+  guest.send('team')
+  assert.match((await guest.receive('error')).text, /가득/)
+
+  for (const player of [host, guest]) {
+    player.send('ready')
+    await Promise.all([host.receive('lobby'), guest.receive('lobby')])
+  }
+  host.send('start')
+  for (const player of [host, guest]) {
+    const begin = await player.receive('begin')
+    assert.equal(begin.teamSize, 1)
+    assert.deepEqual(begin.players.map(p => p.team), [0, 1])
+  }
+})
