@@ -67,7 +67,7 @@ function send(type,data={}){
  else toast('서버에 다시 연결하는 중이에요.')
 }
 function connect(){
- socket=new WebSocket('wss://huhac-14-50-190-128.free.pinggy.net')
+ socket=new WebSocket('wss://yama-2v2.onrender.com')
  socket.onopen=()=>{$('online').textContent='서버 연결됨';$('online').className='live'}
  socket.onmessage=e=>receive(JSON.parse(e.data))
  socket.onclose=()=>{
