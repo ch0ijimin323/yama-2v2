@@ -1,6 +1,7 @@
 import {randomInt,randomUUID} from 'node:crypto'
 import {SIZE,terrain,SWORD,HARDNESS,NEEDS_PICK,REACH,BLOCK_REACH,step,equipment,intersects,index,inside,trace,targetDistance,aim,eye,height,SHIELD,GOAL,MAXHP} from './public/rules.js'
 export const rooms=new Map()
+const SWORD_BLOCK_SLOWS=true
 const send=(s,m)=>{if(s?.readyState===1)s.send(JSON.stringify(m))}
 const error=(s,text)=>send(s,{type:'error',text})
 const clamp=(n,a,b)=>Number.isFinite(n)?Math.max(a,Math.min(b,n)):0
@@ -29,8 +30,8 @@ function spawn(p,now){
   const side=p.room.players.filter(q=>q.team===p.team).indexOf(p)
   const offset=side===0?-.55:.55
   Object.assign(p,{x:p.team?36.5:3.5,z:20+(p.team?-offset:offset),y:4,yaw:p.team?Math.PI/2:-Math.PI/2,pitch:0,ground:true,
-    vx:0,vy:0,vz:0,fall:0,crouch:false,sprint:false,using:false,hp:MAXHP,absorb:0,hurt:0,cool:40,draw:0,eat:0,mine:null,
-    regen:0,fx:0,placeCd:0,shield:now+(p.dummy?0:SHIELD),dead:0,input:{},selected:0,serial:(p.serial||0)+1,bag:equipment(),rebase:true,lastHit:null})
+    vx:0,vy:0,vz:0,fall:0,jumpTicks:0,crouch:false,sprint:false,sprintLock:false,using:false,blocking:false,hp:MAXHP,absorb:0,absorbTicks:0,hurt:0,lastDamage:0,draw:0,eat:0,mine:null,mineDelay:0,
+    regen:0,fx:0,placeCd:0,shield:now+(p.dummy?0:SHIELD),dead:0,input:{},atk:0,seenAtk:0,uses:0,seenUses:0,last:0,selected:0,serial:(p.serial||0)+1,bag:equipment(),lastHit:null})
 }
 export function begin(r,now){
   const seed=randomInt(1,0x7fffffff)
@@ -40,38 +41,45 @@ export function begin(r,now){
   snapshot(r,now)
 }
 const remaining=(t,now)=>Math.max(0,t-now)
-// Attack numbers per held item: base damage and the ticks a full charge takes (swing speed 1.6 for swords).
-function attackInfo(item){
-  if(item?.k==='sword')return {base:SWORD[item.tier],T:12.5}
-  if(item?.k==='pick')return {base:4,T:16.7}
-  return {base:1,T:5}
+function attackDamage(item){
+  if(item?.k==='sword')return SWORD[item.tier]
+  if(item?.k==='pick')return 4
+  return 1
 }
 function snapshot(r,now) {
   const players=r.players.map(p=>({id:p.id,x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.hp,maxHp:MAXHP,absorb:p.absorb,
     shield:remaining(p.shield,Math.max(now,r.start)),dead:remaining(p.dead,now),kills:p.kills,deaths:p.deaths,serial:p.serial,
-    selected:p.selected,crouch:p.crouch,sprint:p.sprint,hurt:p.hurt,cool:Math.min(1,p.cool/attackInfo(p.bag.slots[p.selected]).T),
+    selected:p.selected,crouch:p.crouch,sprint:p.sprint,hurt:p.hurt,cool:1,blocking:p.blocking,
     draw:Math.min(1,p.draw/20),eat:p.eat/32,bag:p.bag}))
   const arrows=r.arrows.map(({id,x,y,z,vx,vy,vz})=>({id,x,y,z,vx,vy,vz}))
   broadcast(r,{type:'state',score:r.score,drops:r.drops,arrows,players,wait:remaining(r.start,now)})
 }
-// Applies damage the way the original does: protection and the 10-tick grace window block it, absorption goes first.
+// Compare rounded, defended damage before applying absorption.
 function damage(r,t,amount,by,now,dir,crit=false){
   if(t.dead||r.phase!=='match')return false
   if(t.shield>now){send(by?.socket,{type:'protected'});return false}
-  if(t.hurt>0)return false
+  if(t.blocking&&by){
+    const front=(t.x-by.x)*Math.sin(t.yaw)+(t.z-by.z)*Math.cos(t.yaw)
+    if(front>1e-9)amount=(1+amount)*.5
+  }
   amount=Math.max(1,Math.round(amount))
-  let rest=amount
+  const inGrace=t.hurt>0
+  const applied=inGrace?amount-t.lastDamage:amount
+  if(applied<=0)return false
+  t.lastDamage=amount
+  if(!inGrace)t.hurt=10
+  let rest=applied
   if(t.absorb>0){const a=Math.min(t.absorb,rest);t.absorb-=a;rest-=a}
-  t.hp=Math.max(0,t.hp-rest);t.hurt=10
+  t.hp=Math.max(0,t.hp-rest)
   if(by)t.lastHit={id:by.id,at:now}
-  send(by?.socket,{type:'hit',value:amount,crit})
-  send(t.socket,{type:'hurt',dir,value:amount})
+  send(by?.socket,{type:'hit',value:applied,crit})
+  send(t.socket,{type:'hurt',dir,value:applied})
   if(!t.hp)die(r,t,by||(t.lastHit&&now-t.lastHit.at<10000?r.players.find(q=>q.id===t.lastHit.id):null),now)
   return true
 }
 function die(r,t,by,now){
   cancelMine(r,t)
-  t.dead=now+3000;t.deaths++;t.input={};t.draw=t.eat=0;t.mine=null;t.using=false
+  t.dead=now+3000;t.deaths++;t.input={};t.draw=t.eat=0;t.mine=null;t.using=false;t.blocking=false;t.sprint=false;t.sprintLock=false
   const w=t.bag.slots.find(x=>x?.k==='sword'&&x.tier===4)
   if(w)r.drops.push({id:++r.dropId,x:t.x,y:t.y+.45,z:t.z,w,expires:now+30000})
   t.bag=empty()
@@ -110,18 +118,21 @@ function findTarget(r,p){
   return target
 }
 function melee(r,p,t,item,now){
-  const info=attackInfo(item),charge=Math.min(1,(p.cool+.5)/info.T)
-  let power=info.base*(.2+.8*charge*charge)
-  const crit=!p.ground&&p.vy<0&&p.fall>0&&charge>.848&&!p.sprint
-  if(crit)power*=1.5
-  const push=.4+(p.sprint&&charge>.9?.5:0)
+  const crit=!p.ground&&p.vy<0&&p.fall>0
+  const power=attackDamage(item)*(crit?1.5:1)
   const dx=t.x-p.x,dz=t.z-p.z,len=Math.hypot(dx,dz)||1
-  if(damage(r,t,power,p,now,[dx/len,dz/len],crit)){
-    t.vx=t.vx/2-Math.sin(p.yaw)*push;t.vz=t.vz/2-Math.cos(p.yaw)*push
-    if(t.ground)t.vy=Math.min(.4,t.vy/2+push)
+  const inGrace=t.hurt>0
+  if(damage(r,t,power,p,now,[dx/len,dz/len],crit)&&!inGrace){
+    t.vx=t.vx/2+dx/len*.4;t.vz=t.vz/2+dz/len*.4
+    t.vy=Math.min(.4,t.vy/2+.4)
+    if(p.sprint){
+      t.vx-=Math.sin(p.yaw)*.5;t.vz-=Math.cos(p.yaw)*.5
+      t.vy+=.1
+      p.vx*=.6;p.vz*=.6;p.sprint=false;p.sprintLock=true
+    }
   }
 }
-function mine(r,p,item,now){
+function mine(r,p,item){
   const res=trace(p,r.map,BLOCK_REACH)
   if(!res.block||HARDNESS[res.block]<0){cancelMine(r,p);return}
   const [x,y,z]=res.cell,pos=index(x,y,z)
@@ -132,7 +143,7 @@ function mine(r,p,item,now){
   m.prog+=1/Math.max(1,ticks)
   if(m.swing--<=0){m.swing=5;broadcast(r,{type:'strike',id:p.id})}
   if(m.prog>=1){
-    r.map[pos]=0;p.mine=null
+    r.map[pos]=0;p.mine=null;p.mineDelay=5
     broadcast(r,{type:'crack',pos,stage:-1});broadcast(r,{type:'block',pos,value:0})
     return
   }
@@ -153,12 +164,18 @@ function place(r,p,item,now){
   if(!--item.n)p.bag.slots[p.selected]=null
   broadcast(r,{type:'block',pos,value:r.map[pos]});broadcast(r,{type:'strike',id:p.id})
 }
+function gaussian(rand){
+  return Math.sqrt(-2*Math.log(1-rand()))*Math.cos(2*Math.PI*rand())
+}
 function shoot(r,p,item){
   const t=Math.min(1,p.draw/20),power=(t*t+t*2)/3
   if(power<.1||!item.arrows)return
   const d=aim(p),o=eye(p),speed=power*3
+  const rand=r.rand??Math.random
+  const [vx,vy,vz]=d.map(component=>(component+gaussian(rand)*.0075)*speed)
+  const x=o[0]-Math.cos(p.yaw)*.16,z=o[2]-Math.sin(p.yaw)*.16
   item.arrows--
-  r.arrows.push({id:++r.arrowId,x:o[0],y:o[1]-.1,z:o[2],vx:d[0]*speed,vy:d[1]*speed,vz:d[2]*speed,owner:p.id,team:p.team,power,age:0})
+  r.arrows.push({id:++r.arrowId,x,y:o[1]-.1,z,vx,vy,vz,owner:p.id,team:p.team,power,age:0})
   broadcast(r,{type:'strike',id:p.id})
 }
 // Living players push each other apart like the original's entity collision (a soft nudge, not a wall).
@@ -169,7 +186,7 @@ function pushApart(r){
     if(a.y+height(a)<=b.y||b.y+height(b)<=a.y)continue
     let dx=b.x-a.x,dz=b.z-a.z
     let d=Math.max(Math.abs(dx),Math.abs(dz))
-    if(d>=.6)continue
+    if(d>=.8)continue
     if(d<.01){dx=i%2?.01:-.01;dz=0;d=.01}
     // Same shape as the original: normalise by the square root of the larger axis gap, scale by 0.05.
     d=Math.sqrt(d);const inv=Math.min(1/d,1)*.05,px=dx/d*inv,pz=dz/d*inv
@@ -185,9 +202,11 @@ function flyArrows(r,now){
       if(r.map[index(Math.floor(a.x),Math.floor(a.y),Math.floor(a.z))]&&inside(Math.floor(a.x),Math.floor(a.y),Math.floor(a.z)))return false
       for(const q of r.players){
         if(q.team===a.team||q.dead)continue
-        if(Math.abs(a.x-q.x)<.4&&Math.abs(a.z-q.z)<.4&&a.y>q.y-.1&&a.y<q.y+height(q)+.1){
+        if(Math.abs(a.x-q.x)<.6&&Math.abs(a.z-q.z)<.6&&a.y>q.y-.3&&a.y<q.y+height(q)+.3){
           const owner=r.players.find(x=>x.id===a.owner),len=Math.hypot(a.vx,a.vz)||1
-          if(damage(r,q,a.power>=1?9:Math.ceil(speed*2),owner,now,[a.vx/len,a.vz/len],a.power>=1))return false
+          const base=Math.ceil(speed*2),crit=a.power>=1
+          const bonus=crit?Math.floor((r.rand??Math.random)()*(Math.floor(base/2)+2)):0
+          if(damage(r,q,base+bonus,owner,now,[a.vx/len,a.vz/len],crit))return false
         }
       }
     }
@@ -198,30 +217,30 @@ function flyArrows(r,now){
 // Everything one living player does in one 50 ms tick.
 function tick(r,p,now){
   const stale=now-p.last>600
-  if(stale){p.input={};p.draw=0;p.eat=0}
+  if(stale){p.input={};p.draw=0;p.eat=0;p.seenAtk=p.atk;p.seenUses=p.uses}
   const keys=p.input,item=p.bag.slots[p.selected]
   p.crouch=!!keys.crouch
-  p.using=!!(keys.use&&((item?.k==='bow'&&item.arrows>0)||(item?.k==='apple'&&item.n>0)))
+  p.using=(SWORD_BLOCK_SLOWS&&p.blocking)||!!(keys.use&&((item?.k==='bow'&&item.arrows>0)||(item?.k==='apple'&&item.n>0)))
   const fall=step(p,keys,r.map)
   if(fall)damage(r,p,fall,null,now,[0,0])
   if(p.dead)return
-  p.cool=Math.min(40,p.cool+1);p.hurt=Math.max(0,p.hurt-1);p.placeCd=Math.max(0,p.placeCd-1);p.denyCd=Math.max(0,(p.denyCd||0)-1)
+  p.placeCd=Math.max(0,p.placeCd-1);p.denyCd=Math.max(0,(p.denyCd||0)-1)
   if(p.hp<MAXHP){
     if(++p.regen>=80){p.hp++;p.regen=0}
     if(p.fx>0&&p.fx%25===0)p.hp=Math.min(MAXHP,p.hp+1)
   }
   if(p.fx>0)p.fx--
   // Left button: attack whoever is in reach, otherwise dig.
-  const info=attackInfo(item),clicked=p.atk>p.seenAtk
+  const clicked=p.atk>p.seenAtk
   if(clicked)p.seenAtk=p.atk
   const target=keys.hold||clicked?findTarget(r,p):null
-  if(target&&(clicked||p.cool>=info.T)){
-    melee(r,p,target,item,now);p.cool=0
-    broadcast(r,{type:'strike',id:p.id})
-  }else if(clicked&&!target){
+  if(clicked){
+    if(target)melee(r,p,target,item,now)
     broadcast(r,{type:'strike',id:p.id})
   }
-  if(keys.hold&&!target)mine(r,p,item,now)
+  const miningReady=p.mineDelay===0
+  if(!miningReady)p.mineDelay--
+  if(keys.hold&&!target&&miningReady)mine(r,p,item)
   else if(p.mine)cancelMine(r,p)
   // Right button: place a block, draw the bow or eat the apple.
   const used=p.uses>p.seenUses
@@ -236,7 +255,7 @@ function tick(r,p,now){
   if(item?.k==='apple'&&keys.use&&item.n>0){
     p.drawSlot=p.selected
     if(++p.eat>=32){
-      p.eat=0;p.absorb=4;p.fx=100
+      p.eat=0;p.absorb=4;p.absorbTicks=2400;p.fx=100
       if(!--item.n)p.bag.slots[p.selected]=null
       send(p.socket,{type:'heal'})
     }
@@ -293,7 +312,7 @@ export function handle(p,msg,now=Date.now()){
     p.input=msg.keys&&typeof msg.keys==='object'?msg.keys:{}
     p.atk=Number.isSafeInteger(msg.atk)?msg.atk:(p.atk||0)
     p.uses=Number.isSafeInteger(msg.uses)?msg.uses:(p.uses||0)
-    if(p.rebase){p.seenAtk=p.atk;p.seenUses=p.uses;p.rebase=false}
+    if(!p.input.w)p.sprintLock=false
     p.last=now
   }else if(msg.type==='action'&&msg.mode==='take'){
     p.yaw=clamp(msg.yaw,-1e5,1e5);p.pitch=clamp(msg.pitch,-1.54,1.54)
@@ -304,6 +323,12 @@ export function update(r,now,sendState=true){
   if(r.phase!=='match')return
   if(now>=r.start){
     r.drops=r.drops.filter(d=>d.expires>now)
+    // Advance defensive state for every player before resolving damage.
+    for(const p of r.players){
+      p.hurt=Math.max(0,p.hurt-1)
+      p.blocking=!!(!p.dead&&now-p.last<=600&&p.input.use&&p.bag.slots[p.selected]?.k==='sword')
+      if(!p.dead&&p.absorbTicks>0&&--p.absorbTicks===0)p.absorb=0
+    }
     for(const p of r.players){
       if(r.phase!=='match')break
       if(p.dead){

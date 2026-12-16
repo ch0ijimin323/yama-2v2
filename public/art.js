@@ -60,14 +60,23 @@ export function person(team=0){
   const {box:b,finish}=cubeBatch()
   const coat=team?'#e8243b':'#1a75ff',dark=team?'#8c1228':'#143a8a',edge=team?'#ff6b8b':'#3ce6ff',emblem=team?'#ffe259':'#ffffff'
   const skin='#f0c9a0',shade='#d9a97c',hair='#2b2735',ink='#251e31',trouser='#2d3a52',boot='#332b40'
+  const rightArm=new T.Group()
   const u=.6875 // one original pixel in model units, so 32 pixels are about 22 units
   // The model faces positive Z.
   for(const s of [-1,1]){
     b(2*u*s,6*u,0,4*u,12*u,4*u,trouser)                                  // legs
     b(2*u*s,1.5*u,.25*u,4.2*u,3*u,4.5*u,boot);b(2*u*s,3.1*u,.25*u,4.3*u,.7*u,4.6*u,edge)
-    b(6*u*s,18*u,0,4*u,12*u,4*u,coat);b(6*u*s,24.2*u,0,4.3*u,2.6*u,4.3*u,dark) // arms with shoulder pads
-    b(6*u*s,12.6*u,0,4.2*u,2.8*u,4.2*u,skin)                              // hands
-    b(6*u*s,15.2*u,0,4.3*u,.8*u,4.3*u,edge)                               // cuffs
+    const arm=s===-1?cubeBatch():null
+    const box=arm?.box??b
+    const x=arm?0:6*u*s,y=arm?24:0
+    box(x,(18-y)*u,0,4*u,12*u,4*u,coat)
+    box(x,(24.2-y)*u,0,4.3*u,2.6*u,4.3*u,dark)
+    box(x,(12.6-y)*u,0,4.2*u,2.8*u,4.2*u,skin)
+    box(x,(15.2-y)*u,0,4.3*u,.8*u,4.3*u,edge)
+    if(arm){
+      rightArm.position.set(6*u*s,24*u,0)
+      rightArm.add(arm.finish())
+    }
   }
   b(0,18*u,0,8*u,12*u,4*u,coat)                                           // torso
   b(0,12.8*u,0,8.3*u,1.6*u,4.3*u,'#462f35');b(0,12.8*u,2.2*u,2*u,1.4*u,.4*u,'#ffc93b') // belt and buckle
@@ -83,7 +92,9 @@ export function person(team=0){
     b(2*u*s,25.4*u,4.03*u,1.3*u,.7*u,.3*u,shade)
   }
   b(0,26.2*u,4.1*u,1.2*u,1.4*u,.4*u,shade);b(0,24.9*u,4.05*u,2.6*u,.5*u,.3*u,'#a15a4a')
-  return finish()
+  const body=new T.Group()
+  body.add(finish(),rightArm)
+  return {body,rightArm}
 }
 export function blade(color='#42f7fb'){
   const {box:b,finish}=cubeBatch()

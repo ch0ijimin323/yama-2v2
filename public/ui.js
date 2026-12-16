@@ -25,8 +25,11 @@ $('name').value=localStorage.yamaName||randName()
 const escape=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 let sound=localStorage.yamaSound!=='off',audio
 const soundBtn=document.querySelector('[data-do=sound]')
+const soundAction=()=>sound?'소리 끄기':'소리 켜기'
 function setSound(){
- soundBtn.innerHTML=icon(sound?'sound':'mute');soundBtn.ariaLabel=sound?'소리 끄기':'소리 켜기'
+ soundBtn.innerHTML=icon(sound?'sound':'mute');soundBtn.ariaLabel=soundAction()
+ const menuSound=$('modal').querySelector('[data-do=sound]')
+ if(menuSound)menuSound.textContent=soundAction()
 }
 setSound()
 function beep(freq=530,duration=.08,type='sine'){
@@ -39,7 +42,7 @@ function beep(freq=530,duration=.08,type='sine'){
 }
 let toastTimer
 function toast(text){
- $('toast').textContent=text;$('toast').hidden=false
+ $('toastText').textContent=text;$('toast').hidden=false
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3100)
 }
 function modal(html, cls=''){
@@ -51,8 +54,8 @@ function modal(html, cls=''){
 const button=(action,text,style='yellow')=>'<button class="cta '+style+'" data-do="'+action+'">'+text+'</button>'
 function help(){
  modal('<h2>플레이 방법</h2><p>방 코드를 친구와 공유하고 4명이 준비하면 방장이 시작해요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
- [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','Ctrl / W 두 번 · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 (길게)'],['설치 · 활 · 황금 사과','오른쪽 클릭'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
- '<p>좌클릭으로 공격하거나 블록을 부수고, 우클릭으로 블록 설치·활 당기기·황금 사과 먹기를 할 수 있어요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p>'+button('close','확인'))
+ [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','W 두 번 또는 Ctrl · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 · 길게 누르기'],['칼 방어 · 설치 · 활 · 황금 사과','오른쪽 클릭 (유지)'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
+ '<p>좌클릭으로 클릭할 때마다 공격하고, 길게 눌러 블록을 부수세요. 검을 들고 오른쪽 클릭을 유지하면 칼 방어로 정면 피해를 줄이며, 블록 설치·활 당기기·황금 사과 먹기도 오른쪽 클릭으로 사용해요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p><p>허기와 경험치 표시는 장식이며 전투에 영향을 주지 않아요.</p>'+button('close','확인'))
 }
 let socket,id,room,scene,match,current,me,phase='home',slot=0,loading=false,playing=false,resumeHint=false,lockReq=0,keys={},atk=0,uses=0,ctrlDown=false,wDoubleSprint=false,lastWDown=0
 const clearInput=()=>{keys={};ctrlDown=false;wDoubleSprint=false}
@@ -107,7 +110,7 @@ function receive(m){
  case 'error':toast(m.text);break
  case 'lobby':lobby(m);break
  case 'begin':{
-   phase='match';match=m;room=null;$('home').hidden=true;$('game').hidden=false
+   phase='match';match={...m,code:room?.code};room=null;$('home').hidden=true;$('game').hidden=false
    $('modal').close();playing=false;resumeHint=false;lockReq++;slot=0;atk=0;uses=0;clearInput();me=null;current=null
    scene.begin(m,id);beep(825,.3);break
  }
@@ -132,8 +135,8 @@ function receive(m){
    div.innerHTML='<span class="'+vCls+'">'+escape(nameOf(m.to))+'</span> 님이 <span class="'+kCls+'">'+escape(nameOf(m.from))+'</span> 님에게 쓰러졌습니다'
    kf.append(div)
    while(kf.children.length>5)kf.firstChild.remove()
-   setTimeout(()=>div.classList.add('fade'),7200)
-   setTimeout(()=>div.remove(),8000)
+   setTimeout(()=>div.classList.add('fade'),9300)
+   setTimeout(()=>div.remove(),10000)
    break
  }
  case 'hurt':$('damage').style.opacity=.85;setTimeout(()=>$('damage').style.opacity=0,200);scene?.hurt?.(m.dir,m.value);beep(85,.19);break
@@ -160,8 +163,9 @@ function hitMark(crit=false){
  hitTimer=setTimeout(()=>a.classList.remove('hit','crit'),170)
 }
 function scores(){
- return '<h3>야마 2VS2 · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+current.players.map(p=>{
- const info=match.players.find(q=>q.id===p.id)
+ const players=current.players.map(p=>({p,info:match.players.find(q=>q.id===p.id)}))
+ players.sort((a,b)=>(a.info?.team??0)-(b.info?.team??0))
+ return '<h3>야마 2VS2 · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+players.map(({p,info})=>{
  const tCls=info?.team?'t-red':'t-blue'
  const hpText=p.dead?'<span class="tab-dead">사망</span>':'<span class="tab-hp">♥ '+p.hp+'/'+(p.maxHp||20)+'</span>'
  return '<div class="row"><span class="tab-name"><i class="tab-dot '+tCls+'"></i><span class="'+tCls+'">'+escape(info?.name||'?')+'</span></span><span class="tab-stat"><b>'+p.kills+' 처치 · '+p.deaths+' 사망</b>'+hpText+'</span></div>'
@@ -199,8 +203,10 @@ async function prepare(){
 function pause(){
  if(phase!=='match')return
  playing=false;resumeHint=false;lockReq++;clearInput();document.exitPointerLock?.()
+ const shortcut=match.code?'<button class="mc-btn" data-do="copy">방 코드 복사</button>':
+   '<button class="mc-btn" data-do="sound">'+soundAction()+'</button>'
+ modal('<h2>게임 메뉴</h2><div class="mc-menu-btns"><button class="mc-btn" data-do="resume">게임으로 돌아가기</button><button class="mc-btn" data-do="help">플레이 방법</button>'+shortcut+'<button class="mc-btn" data-do="leave">방 나가기</button></div>','mc-pause')
  if(me&&current)hud()
- modal('<h2>게임 메뉴</h2><div class="mc-menu-btns"><button class="mc-btn" data-do="resume">게임으로 돌아가기</button><button class="mc-btn" data-do="help">플레이 방법</button><button class="mc-btn" data-do="leave">방 나가기</button></div>','mc-pause')
 }
 function play(resuming=false){
  if(phase!=='match')return
@@ -244,7 +250,12 @@ document.addEventListener('click',async e=>{
    send(a==='enter'?'join':a,{name,code});break
  }
  case 'leave':send('leave');reset();break
- case 'copy':try{await navigator.clipboard.writeText(room.code);toast('방 코드를 복사했어요.')}catch{prompt('방 코드를 복사하세요.',room.code)}break
+ case 'copy':{
+   const code=room?.code??match?.code
+   if(!code)break
+   try{await navigator.clipboard.writeText(code);toast('방 코드를 복사했어요.')}catch{prompt('방 코드를 복사하세요.',code)}
+   break
+ }
  case 'ready':case 'team':case 'again':send(a);break
  case 'begin':send('start');break
  case 'resume':play(true);break

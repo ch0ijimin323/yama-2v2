@@ -11,8 +11,8 @@ function shadeHex(hex, factor){
 
 function heartSvg(mode, kind, idx){
   const isAbs=kind==='absorb'
-  const fill=isAbs?'#ffd426':'#ff2030'
-  const shade=isAbs?'#cc9200':'#b80d1e'
+  const fill=isAbs?'#ffd426':'#ff1313'
+  const shade=isAbs?'#cc9200':'#bb1313'
   const shine=isAbs?'#fff9b8':'#ffffff'
   const emptyBg='#24242499'
   const full=mode==='full', half=mode==='half'
@@ -162,7 +162,7 @@ function itemLabel(item){
   }
 }
 
-let lastHeartsKey='', lastHotbarKey='', lastChargeKey='', lastNameKey='', nameTimer=null
+let lastHeartsKey='', lastHotbarKey='', lastNameKey='', nameTimer=null
 let prevHp=null, prevSerial=null, regenUntil=0
 
 export function triggerRegen(ms=5000){
@@ -170,31 +170,37 @@ export function triggerRegen(ms=5000){
 }
 
 export function renderHud({me, state, slot, practice}={}){
-  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), chargeEl=$('charge'), nameEl=$('selectedName')
-  if(!bottom||!heartsEl||!hotbarEl||!chargeEl||!nameEl)return
+  const bottom=$('bottom'), heartsEl=$('hearts'), hotbarEl=$('hotbar'), nameEl=$('selectedName'), deathKills=$('deathKills')
+  if(!bottom||!heartsEl||!hotbarEl||!nameEl)return
   bottom.dataset.v2='1'
 
-  if(!me||me.dead){
-    if(lastHeartsKey!=='dead'){
+  if(!me){
+    if(lastHeartsKey!=='none'){
       heartsEl.innerHTML='';heartsEl.className=''
       hotbarEl.innerHTML=''
-      chargeEl.innerHTML=''
       nameEl.textContent='';nameEl.classList.remove('fade')
       clearTimeout(nameTimer);nameTimer=null
-      lastHeartsKey=lastHotbarKey=lastChargeKey=lastNameKey='dead'
+      lastHeartsKey=lastHotbarKey=lastNameKey='none'
     }
     prevHp=null
     return
   }
 
-  // (a) Hearts: 10 red hearts left-aligned above hotbar (9px at 8px step) + absorption row above
+  const dead=!!me.dead
+  if(dead&&deathKills){
+    const kills=String(me.kills??0)
+    if(deathKills.textContent!==kills)deathKills.textContent=kills
+  }
+
+  // (a) Hearts: 10 red hearts left-aligned above XP bar (9x9 at 8px step) + absorption row above
+  // When dead, keep empty hearts and hotbar rendered so they remain darkened beneath the red death screen.
   const maxHp=Math.max(2,Math.round(me.maxHp??20))
-  const hp=Math.max(0,Math.min(maxHp,Math.round(me.hp??0)))
-  const absorb=Math.max(0,Math.round(me.absorb??0))
-  if(prevSerial===me.serial&&prevHp!==null&&hp>prevHp){
+  const hp=dead?0:Math.max(0,Math.min(maxHp,Math.round(me.hp??0)))
+  const absorb=dead?0:Math.max(0,Math.round(me.absorb??0))
+  if(!dead&&prevSerial===me.serial&&prevHp!==null&&hp>prevHp){
     regenUntil=Math.max(regenUntil,Date.now()+1100)
   }
-  prevHp=hp;prevSerial=me.serial
+  prevHp=dead?null:hp;prevSerial=me.serial
 
   const heartsKey=hp+'/'+maxHp+'/'+absorb
   if(lastHeartsKey!==heartsKey){
@@ -218,9 +224,9 @@ export function renderHud({me, state, slot, practice}={}){
     html+='<div class="heart-row hp-row" aria-label="체력 '+hp+' / '+maxHp+'">'+hpRow+'</div>'
     heartsEl.innerHTML=html
   }
-  heartsEl.classList.toggle('hurt',(me.hurt??0)>0)
-  heartsEl.classList.toggle('low',hp>0&&hp<=6)
-  heartsEl.classList.toggle('regen',Date.now()<regenUntil)
+  heartsEl.classList.toggle('hurt',!dead&&(me.hurt??0)>0)
+  heartsEl.classList.toggle('low',!dead&&hp>0&&hp<=4)
+  heartsEl.classList.toggle('regen',!dead&&Date.now()<regenUntil)
 
   // (b) 9-slot hotbar (182:22 Minecraft proportions, 24x24 white selection frame, count hidden when 1)
   const activeSlot=Math.max(0,Math.min(8,slot??me.selected??0))
@@ -238,23 +244,15 @@ export function renderHud({me, state, slot, practice}={}){
     }).join('')
   }
 
-  // (c) Crosshair attack indicator (cool 0..1, hidden when full) + unified thin bar for draw/eat
-  const cool=typeof me.cool==='number'?Math.max(0,Math.min(1,me.cool)):1
-  const draw=typeof me.draw==='number'?Math.max(0,Math.min(1,me.draw)):0
-  const eat=typeof me.eat==='number'?Math.max(0,Math.min(1,me.eat)):0
-  const showCool=cool<0.995
-  const coolPct=Math.round(cool*100), drawPct=Math.round(draw*100), eatPct=Math.round(eat*100)
-  const chargeKey=(showCool?coolPct:'')+'|'+(draw>0?drawPct:'')+'|'+(eat>0?eatPct:'')
-  if(lastChargeKey!==chargeKey){
-    lastChargeKey=chargeKey
-    let html=''
-    if(showCool)html+='<div class="cool-bar" aria-label="공격 충전 '+coolPct+'%"><i style="width:'+coolPct+'%"></i></div>'
-    if(draw>0)html+='<div class="cool-bar draw'+(draw>=0.98?' full':'')+'" aria-label="활 당김 '+drawPct+'%"><i style="width:'+drawPct+'%"></i></div>'
-    if(eat>0)html+='<div class="cool-bar eat" aria-label="먹는 중 '+eatPct+'%"><i style="width:'+eatPct+'%"></i></div>'
-    chargeEl.innerHTML=html
+  // (c) Selected item name: white text centered above vitals, visible ~2s then fades out
+  if(dead){
+    if(lastNameKey!=='dead'){
+      lastNameKey='dead'
+      clearTimeout(nameTimer);nameTimer=null
+      nameEl.textContent='';nameEl.classList.remove('fade')
+    }
+    return
   }
-
-  // (d) Selected item name: white text centered above hearts, visible ~2s then fades out
   const selectedItem=slots[activeSlot]
   const nameKey=activeSlot+'|'+(me.serial??0)+'|'+(selectedItem?selectedItem.k+':'+(selectedItem.tier??selectedItem.m??''):'empty')
   if(lastNameKey!==nameKey){
