@@ -14,9 +14,10 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':types[ext]+'; charset=utf-8','Cache-Control':'no-cache'});res.end(data)
   }catch{res.writeHead(404).end()}
 })
-// A page on another site cannot drive the game from a visitor's browser: its Origin host must be the host being served.
+// Allow the serving host and an explicitly configured frontend origin.
+const frontendOrigin=process.env.YAMA_FRONTEND_ORIGIN
 const sameOrigin=(origin,host)=>{try{return new URL(origin).host===host}catch{return false}}
-const wss=new WebSocketServer({server,maxPayload:4096,verifyClient:({origin,req})=>!origin||sameOrigin(origin,req.headers.host)})
+const wss=new WebSocketServer({server,maxPayload:4096,verifyClient:({origin,req})=>!origin||sameOrigin(origin,req.headers.host)||origin===frontendOrigin})
 wss.on('connection',socket=>{
   const p=openPlayer(socket)
   socket.alive=true;socket.on('pong',()=>socket.alive=true)
