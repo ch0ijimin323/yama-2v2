@@ -40,6 +40,10 @@ h1 svg{display:block;overflow:visible;width:100%}
 .tag b{font:1000 1.05em system-ui;color:#ffda45}
 .tag span{background:#77829b;width:2px;height:16px}
 #start,#join{display:grid;gap:14px}
+.join-room{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.join-room .cta{padding-inline:4px;font-size:clamp(14px,1.4vw,20px)}
+.matchmaking-status{grid-column:1/-1}
+.matchmaking-status .cta{margin-top:14px}
 .create-room{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
 #teamSize{font:inherit;font-weight:800;color:#f5f9ff;background:#233758;border:2px solid #0d1d39;border-radius:9px;padding:0 6px;box-shadow:var(--shadow)}
 #teamSize:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
