@@ -53,7 +53,7 @@ function modal(html, cls=''){
 }
 const button=(action,text,style='yellow')=>'<button class="cta '+style+'" data-do="'+action+'">'+text+'</button>'
 function help(){
- modal('<h2>플레이 방법</h2><p>방 코드를 친구와 공유하고 4명이 준비하면 방장이 시작해요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
+ modal('<h2>플레이 방법</h2><p>1대1 또는 2대2 방을 만들고 코드를 친구와 공유하세요. 모두 준비하면 방장이 경기를 시작할 수 있어요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
  [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','W 두 번 또는 Ctrl · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 · 길게 누르기'],['칼 방어 · 설치 · 활 · 황금 사과','오른쪽 클릭 (유지)'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
  '<p>좌클릭으로 클릭할 때마다 공격하고, 길게 눌러 블록을 부수세요. 검을 들고 오른쪽 클릭을 유지하면 칼 방어로 정면 피해를 줄이며, 블록 설치·활 당기기·황금 사과 먹기도 오른쪽 클릭으로 사용해요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p><p>허기와 경험치 표시는 장식이며 전투에 영향을 주지 않아요.</p>'+button('close','확인'))
 }
@@ -90,15 +90,16 @@ function reset(){
 }
 function lobby(r){
  phase='lobby';clearGame();room=r;$('menu').hidden=true;$('room').hidden=false
- const mine=r.players.find(p=>p.id===id),all=r.players.length===4&&r.players.every(p=>p.ready)
+ const teamSize=r.teamSize??2,capacity=2*teamSize
+ const mine=r.players.find(p=>p.id===id),all=r.players.length===capacity&&r.players.every(p=>p.ready)
  const teams=[0,1].map(j=>{
    const group=r.players.filter(p=>p.team===j)
-   return '<section class="team"><strong class="'+(j?'red':'blue')+'">'+(j?'레드':'블루')+' 팀</strong>'+[0,1].map(i=>{
+   return '<section class="team"><strong class="'+(j?'red':'blue')+'">'+(j?'레드':'블루')+' 팀</strong>'+Array.from({length:teamSize},(_,i)=>{
      const p=group[i]
      return p?'<div>'+escape(p.name)+(p.id===id?' (나)':'')+'<small class="'+(p.ready?'ready':'')+'">'+(p.id===r.host?'방장 · ':'')+(p.ready?'준비 완료':'대기 중')+'</small></div>':'<div>＋<small>입장 대기</small></div>'
    }).join('')+'</section>'
  }).join('')
- $('room').innerHTML='<h3>방 코드 · '+r.players.length+' / 4</h3><button class="code" data-do="copy">'+r.code+icon('copy')+'</button><div class="teams">'+teams+'</div>'+
+ $('room').innerHTML='<h3>'+teamSize+'대'+teamSize+' · '+r.players.length+' / '+capacity+'</h3><button class="code" data-do="copy">'+r.code+icon('copy')+'</button><div class="teams">'+teams+'</div>'+
  '<div class="row"><button data-do="team">팀 변경 ⇄</button><button data-do="leave">방 나가기</button></div>'+
  button('ready',mine.ready?'준비 취소':'준비하기',mine.ready?'white':'yellow')+
  (r.host===id?'<button data-do="begin" class="cta yellow" '+(all?'':'disabled')+'>경기 시작</button>':'<p>방장이 시작할 때까지 기다려 주세요.</p>')
@@ -162,10 +163,11 @@ function hitMark(crit=false){
  clearTimeout(hitTimer)
  hitTimer=setTimeout(()=>a.classList.remove('hit','crit'),170)
 }
+const matchTitle=()=>match.practice?'야마 연습장':'야마 '+(match.teamSize??2)+'대'+(match.teamSize??2)
 function scores(){
  const players=current.players.map(p=>({p,info:match.players.find(q=>q.id===p.id)}))
  players.sort((a,b)=>(a.info?.team??0)-(b.info?.team??0))
- return '<h3>야마 2VS2 · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+players.map(({p,info})=>{
+ return '<h3>'+matchTitle()+' · 블루 '+current.score[0]+' : '+current.score[1]+' 레드</h3>'+players.map(({p,info})=>{
  const tCls=info?.team?'t-red':'t-blue'
  const hpText=p.dead?'<span class="tab-dead">사망</span>':'<span class="tab-hp">♥ '+p.hp+'/'+(p.maxHp||20)+'</span>'
  return '<div class="row"><span class="tab-name"><i class="tab-dot '+tCls+'"></i><span class="'+tCls+'">'+escape(info?.name||'?')+'</span></span><span class="tab-stat"><b>'+p.kills+' 처치 · '+p.deaths+' 사망</b>'+hpText+'</span></div>'
@@ -174,10 +176,10 @@ function scores(){
 function hud(){
  const m=current,p=me
  if(!m||!p)return
- const score=m.score.join(':')+match.practice
+ const score=m.score.join(':')+matchTitle()
  if($('score').dataset.key!==score){
   $('score').dataset.key=score
-  $('score').innerHTML='<div class="sb-title">야마 2VS2</div>'+
+  $('score').innerHTML='<div class="sb-title">'+matchTitle()+'</div>'+
    '<div class="sb-row"><span class="sb-name t-blue">블루 팀</span><b class="sb-val">'+m.score[0]+'</b></div>'+
    '<div class="sb-row"><span class="sb-name t-red">레드 팀</span><b class="sb-val">'+m.score[1]+'</b></div>'+
    '<div class="sb-goal">'+(match.practice?'연습장':'목표 '+GOAL+'점')+'</div>'
@@ -245,7 +247,7 @@ document.addEventListener('click',async e=>{
    if(a==='enter'&&!/^\d{6}$/.test(code)){toast('6자리 숫자를 입력해 주세요.');break}
    if(!await prepare())break
    localStorage.yamaName=name
-   send(a==='enter'?'join':a,{name,code});break
+   send(a==='enter'?'join':a,{name,code,teamSize:Number($('teamSize').value)});break
  }
  case 'leave':send('leave');reset();break
  case 'copy':try{await navigator.clipboard.writeText(room.code);toast('방 코드를 복사했어요.')}catch{prompt('방 코드를 복사하세요.',room.code)}break

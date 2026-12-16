@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"><title>야마 · 2 대 2 팀 데스매치</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="ui.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"><title>야마 · 1대1 및 2대2 대전</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="ui.css"></head>
 <body>
 <div id="home">
  <div id="sky"><div class="sun"></div><div class="haze"></div><img class="island" src="island.png" alt=""><div id="motes"></div></div>
@@ -18,10 +18,13 @@
     <use href="#both" stroke="#192541" stroke-width="7"/><use href="#ya" fill="#779dc9" y="4"/><use href="#ma" fill="#ce6721" y="4"/><use href="#ya" fill="url(#snow)"/><use href="#ma" fill="url(#gold)"/>
     <path fill="white" d="M85 6H103V9H85ZM135 2H145V5H135Z"/>
   </svg></h1>
-  <div class="tag"><b>2 VS 2</b><span></span>팀 데스매치</div></div>
+  <div class="tag"><b>1대1 · 2대2</b><span></span>데스매치</div></div>
   <section id="start">
     <div class="field"><i data-icon="user"></i><input id="name" maxlength="12" aria-label="닉네임" placeholder="닉네임 입력" autocomplete="off"><button data-do="dice" aria-label="무작위 닉네임"><i data-icon="dice"></i></button></div>
-    <button class="cta yellow" data-do="create"><i data-icon="plus"></i>방 만들기</button>
+    <div class="create-room">
+      <select id="teamSize" aria-label="대전 방식"><option value="2">2대2</option><option value="1">1대1</option></select>
+      <button class="cta yellow" data-do="create"><i data-icon="plus"></i>방 만들기</button>
+    </div>
     <button class="cta white" data-do="join"><i data-icon="door"></i>코드로 참가</button>
     <button class="quiet" data-do="practice"><i data-icon="target"></i>혼자 연습하기</button>
   </section>

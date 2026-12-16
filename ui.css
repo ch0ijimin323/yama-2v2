@@ -40,6 +40,9 @@ h1 svg{display:block;overflow:visible;width:100%}
 .tag b{font:1000 1.05em system-ui;color:#ffda45}
 .tag span{background:#77829b;width:2px;height:16px}
 #start,#join{display:grid;gap:14px}
+.create-room{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+#teamSize{font:inherit;font-weight:800;color:#f5f9ff;background:#233758;border:2px solid #0d1d39;border-radius:9px;padding:0 6px;box-shadow:var(--shadow)}
+#teamSize:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .field,.cta{display:flex;align-items:center;justify-content:center;border:3px solid var(--ink);border-radius:11px;box-shadow:var(--shadow);width:100%;height:clamp(54px,7.6vh,72px)}
 .field{background:#182841f5;box-shadow:inset 0 3px #0b172a,0 3px #10213b;gap:13px;padding:0 8px 0 18px;font-size:19px;height:clamp(51px,6.9vh,66px);margin-bottom:4px}
 .field>i{color:#93b3da}
