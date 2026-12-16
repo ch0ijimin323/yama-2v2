@@ -14,7 +14,7 @@ function broadcast(r,m){
 }
 function lobby(r,notice=''){
   r.phase='lobby'
-  broadcast(r,{type:'lobby',code:r.code,teamSize:r.teamSize??2,host:r.players[0].id,players:roster(r),notice})
+  broadcast(r,{type:'lobby',code:r.code,teamSize:r.teamSize??2,matchmaking:!!r.matchmaking,host:r.players[0].id,players:roster(r),notice})
 }
 export function leave(p){
   const r=p.room
@@ -22,6 +22,13 @@ export function leave(p){
   p.room=null
   r.players=r.players.filter(x=>x!==p)
   if(!r.players.length||r.practice){rooms.delete(r.code);return}
+  if(r.matchmaking&&r.phase==='end')return
+  if(r.matchmaking&&r.phase==='match'){
+    rooms.delete(r.code)
+    for(const player of r.players)player.room=null
+    broadcast(r,{type:'matchmaking-ended'})
+    return
+  }
   r.players.forEach(x=>x.ready=false)
   lobby(r,p.name+' 님이 나갔습니다.')
 }
@@ -37,7 +44,7 @@ export function begin(r,now){
   const seed=randomInt(1,0x7fffffff)
   Object.assign(r,{phase:'match',seed,map:terrain(seed),start:now+(r.practice?0:3000),score:[0,0],drops:[],dropId:0,arrows:[],arrowId:0})
   for(const p of r.players){p.kills=0;p.deaths=0;spawn(p,r.start)}
-  broadcast(r,{type:'begin',players:roster(r),seed,practice:r.practice,teamSize:r.teamSize??2,start:r.start,now})
+  broadcast(r,{type:'begin',players:roster(r),seed,practice:r.practice,matchmaking:!!r.matchmaking,teamSize:r.teamSize??2,start:r.start,now})
   snapshot(r,now)
 }
 const remaining=(t,now)=>Math.max(0,t-now)
@@ -265,17 +272,22 @@ export function handle(p,msg,now=Date.now()){
   if(!msg||typeof msg!=='object')return
   const s=p.socket
   if(msg.type==='leave'){leave(p);return}
-  if(['join','create','practice'].includes(msg.type)&&!p.room){
+  if(['join','create','practice','matchmake'].includes(msg.type)&&!p.room){
     p.name=String(msg.name||'').trim().slice(0,12)||'플레이어'
+    const teamSize=msg.teamSize===1?1:2
+    const matchmaking=msg.type==='matchmake'
     let r
     if(msg.type==='join'){
       r=rooms.get(msg.code)
-      if(!r||r.practice)return error(s,'방을 찾을 수 없어요. 코드를 확인해 주세요.')
+      if(!r||r.practice||r.matchmaking)return error(s,'방을 찾을 수 없어요. 코드를 확인해 주세요.')
       if(r.players.length>=2*(r.teamSize??2)||r.phase!=='lobby')return error(s,'이미 가득 찼거나 경기 중인 방이에요.')
-    }else{
+    }else if(matchmaking){
+      r=[...rooms.values()].find(room=>room.matchmaking&&room.phase==='lobby'&&room.teamSize===teamSize)
+    }
+    if(!r){
       let code
       do{code=String(randomInt(100000,1000000))}while(rooms.has(code))
-      r={code,players:[],practice:msg.type==='practice',teamSize:msg.teamSize===1?1:2}
+      r={code,players:[],practice:msg.type==='practice',teamSize,matchmaking}
       rooms.set(code,r)
     }
     p.room=r;p.ready=false;p.team=r.players.filter(x=>!x.team).length>r.players.length/2?1:0
@@ -286,6 +298,10 @@ export function handle(p,msg,now=Date.now()){
       Object.assign(dummy,{name:'연습 표적',team:1,dummy:true,room:r})
       r.players.push(dummy);begin(r,now)
       dummy.x=12.5;dummy.z=19.45;snapshot(r,now)
+    }else if(matchmaking&&r.players.length===2*r.teamSize){
+      const swap=randomInt(2)
+      for(const player of r.players)player.team^=swap
+      begin(r,now)
     }else lobby(r)
     return
   }
@@ -293,6 +309,7 @@ export function handle(p,msg,now=Date.now()){
   if(!r)return
   const teamSize=r.teamSize??2
   if(r.phase==='lobby'){
+    if(r.matchmaking)return
     if(msg.type==='ready')p.ready=!p.ready
     else if(msg.type==='team'){
       if(r.players.filter(x=>x.team!==p.team).length>=teamSize)return error(s,'상대 팀 자리가 가득 찼어요.')
@@ -304,6 +321,10 @@ export function handle(p,msg,now=Date.now()){
     lobby(r);return
   }
   if(r.phase==='end'&&msg.type==='again'){
+    if(r.matchmaking){
+      leave(p)
+      return handle(p,{type:'matchmake',name:p.name,teamSize},now)
+    }
     r.players.forEach(q=>q.ready=false);lobby(r,'같은 방에서 다시 준비하세요.');return
   }
   if(r.phase!=='match'||p.dead||p.serial!==msg.serial)return

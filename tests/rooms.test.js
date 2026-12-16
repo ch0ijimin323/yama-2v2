@@ -130,3 +130,49 @@ test('duel rooms enforce one player per team and start with two ready players', 
     assert.deepEqual(begin.players.map(p => p.team), [0, 1])
   }
 })
+
+test('random matching separates modes, supports cancellation, and starts full teams automatically', async t => {
+  const url = await startServer(t)
+  const [cancelled, duelA, duelB, ...squad] = await Promise.all(
+    Array.from({ length: 7 }, () => connect(t, url)),
+  )
+  cancelled.send('matchmake', { teamSize: 1 })
+  await cancelled.receive('self')
+  const firstQueue = await cancelled.receive('lobby')
+  assert.equal(firstQueue.matchmaking, true)
+  cancelled.send('leave')
+  cancelled.send('join', { code: firstQueue.code })
+  await cancelled.receive('error')
+
+  duelA.send('matchmake', { teamSize: 1 })
+  await duelA.receive('self')
+  assert.equal((await duelA.receive('lobby')).players.length, 1)
+
+  for (const [index, client] of squad.slice(0, 3).entries()) {
+    client.send('matchmake', { teamSize: 2 })
+    await client.receive('self')
+    for (const member of squad.slice(0, index + 1)) {
+      const queue = await member.receive('lobby')
+      assert.equal(queue.teamSize, 2)
+      assert.equal(queue.players.length, index + 1)
+    }
+  }
+
+  duelB.send('matchmake', { teamSize: 1 })
+  await duelB.receive('self')
+  for (const client of [duelA, duelB]) {
+    const match = await client.receive('begin')
+    assert.equal(match.matchmaking, true)
+    assert.deepEqual(match.players.map(p => p.team).sort(), [0, 1])
+  }
+  duelA.send('leave')
+  await duelB.receive('matchmaking-ended')
+
+  squad[3].send('matchmake', { teamSize: 2 })
+  await squad[3].receive('self')
+  for (const client of squad) {
+    const match = await client.receive('begin')
+    assert.equal(match.matchmaking, true)
+    assert.deepEqual(match.players.map(p => p.team).sort(), [0, 0, 1, 1])
+  }
+})

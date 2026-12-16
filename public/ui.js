@@ -53,7 +53,7 @@ function modal(html, cls=''){
 }
 const button=(action,text,style='yellow')=>'<button class="cta '+style+'" data-do="'+action+'">'+text+'</button>'
 function help(){
- modal('<h2>플레이 방법</h2><p>1대1 또는 2대2 방을 만들고 코드를 친구와 공유하세요. 모두 준비하면 방장이 경기를 시작할 수 있어요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
+ modal('<h2>플레이 방법</h2><p>1대1 또는 2대2 방을 만들고 코드를 친구와 공유하세요. 모두 준비하면 방장이 경기를 시작할 수 있어요. 랜덤 매칭은 인원이 모이면 자동으로 시작해요. 상대 팀을 쓰러뜨릴 때마다 1점, 먼저 10점을 얻으면 승리!</p>'+
  [['이동 · 점프','WASD · Space'],['달리기 · 웅크리기','W 두 번 또는 Ctrl · Shift'],['아이템 선택','1–9 · 휠'],['공격 · 블록 채굴','왼쪽 클릭 · 길게 누르기'],['칼 방어 · 설치 · 활 · 황금 사과','오른쪽 클릭 (유지)'],['전설 검 줍기 · 교체','F'],['점수판 · 메뉴','Tab · Esc']].map(([a,b])=>'<div class="row">'+a+'<b>'+b+'</b></div>').join('')+
  '<p>좌클릭으로 클릭할 때마다 공격하고, 길게 눌러 블록을 부수세요. 검을 들고 오른쪽 클릭을 유지하면 칼 방어로 정면 피해를 줄이며, 블록 설치·활 당기기·황금 사과 먹기도 오른쪽 클릭으로 사용해요. 양 팀 시작 지점 근처에서는 블록 설치와 채굴이 막혀 있어요. 부활하면 3초간 보호되고, 쓰러진 자리에 전설 검만 남아요.</p><p>허기와 경험치 표시는 장식이며 전투에 영향을 주지 않아요.</p>'+button('close','확인'))
 }
@@ -91,6 +91,11 @@ function reset(){
 function lobby(r){
  phase='lobby';clearGame();room=r;$('menu').hidden=true;$('room').hidden=false
  const teamSize=r.teamSize??2,capacity=2*teamSize
+ if(r.matchmaking){
+   $('room').innerHTML='<div class="matchmaking-status"><h3 role="status">'+teamSize+'대'+teamSize+' 랜덤 매칭 · '+r.players.length+' / '+capacity+'</h3>'+
+     button('leave','매칭 취소','white')+'</div>'
+   return
+ }
  const mine=r.players.find(p=>p.id===id),all=r.players.length===capacity&&r.players.every(p=>p.ready)
  const teams=[0,1].map(j=>{
    const group=r.players.filter(p=>p.team===j)
@@ -110,6 +115,7 @@ function receive(m){
  case 'self':id=m.id;break
  case 'error':toast(m.text);break
  case 'lobby':lobby(m);break
+ case 'matchmaking-ended':reset();toast('상대가 나가서 경기가 종료됐어요.');break
  case 'begin':{
    phase='match';match=m;room=null;$('home').hidden=true;$('game').hidden=false
    $('modal').close();playing=false;resumeHint=false;lockReq++;slot=0;atk=0;uses=0;clearInput();me=null;current=null
@@ -148,7 +154,7 @@ function receive(m){
  case 'end':{
    phase='end';playing=false;document.exitPointerLock?.();clearInput()
    const win=match.players.find(p=>p.id===id).team===m.winner
-   modal('<h2>'+(win?'승리!':'패배')+'</h2>'+scores()+button('again','대기실로 돌아가기')+button('leave','나가기','white'))
+   modal('<h2>'+(win?'승리!':'패배')+'</h2>'+scores()+button('again',match.matchmaking?'다시 랜덤 매칭':'대기실로 돌아가기')+button('leave','나가기','white'))
    beep(win?960:160,.5);break
  }
  }
@@ -241,7 +247,7 @@ document.addEventListener('click',async e=>{
  case 'dice':$('name').value=randName();break
  case 'join':$('start').hidden=true;$('join').hidden=false;$('code').value='';$('code').focus();break
  case 'back':reset();break
- case 'create':case 'practice':case 'enter':{
+ case 'create':case 'matchmake':case 'practice':case 'enter':{
    const name=$('name').value.trim(),code=$('code').value.trim()
    if(!name){reset();$('name').focus();toast('닉네임을 입력해 주세요.');break}
    if(a==='enter'&&!/^\d{6}$/.test(code)){toast('6자리 숫자를 입력해 주세요.');break}
